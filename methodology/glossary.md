@@ -49,6 +49,12 @@ feature-decomposition into features.
 - A **bare `INIT-YYYY-NNNN` is an initiative ID, not a feature ID.** Using it
   where a loop feature ID is expected is malformed and must be rejected.
 - Exists only on the orchestrator surface. The loop has no initiatives.
+- May carry a **track** (`track:` in the registry frontmatter): the roadmap
+  section it belongs to, such as `product` or `internal`. Tracks are
+  project-defined kebab-case identifiers. The project declares which tracks
+  exist, their order and their titles; core names none. One track per entry,
+  set at mint, optional: absent means unclassified, and a project that declares
+  no tracks never needs one. Schema: `schemas/feature-mint.schema.json`.
 
 ### Feature
 A spec-driven *or directly-authored* unit of value. Owns an ordered list of
