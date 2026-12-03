@@ -97,6 +97,15 @@ The same machines drawn as diagrams, plus the file or issue that holds each
 unit's state: [`docs/unit-lifecycles.md`](https://github.com/specfuse/specfuse/blob/main/docs/unit-lifecycles.md). The tables
 below are canonical; that file renders them.
 
+**Out of scope: the ideation backlog.** Ideas (`IDEA-NNN`) move through
+`idea → shaping → ready → specified → minted | delivered` (plus `parked`,
+`dropped`) before any correlation ID exists. That machine is pre-intake: it is
+owned and defined by `specfuse/authoring`, in its idea-dossier and backlog
+templates and its ideation skills, and this glossary does not restate it.
+`unit-lifecycles.md` §3 draws it for orientation and follows authoring when the
+states change. This file starts at the mint, where the `INIT-` or `FEAT-` ID is
+created.
+
 ### Initiative / feature level
 `drafting → validating → planning → plan_review → generating → in_progress → done`
 (plus `blocked`, `abandoned`).
