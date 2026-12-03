@@ -170,7 +170,7 @@ class TestProvisionedSubset(unittest.TestCase):
     # from a core checkout with uncommitted changes to a vendored file. This
     # test remains the backstop for everything that guard cannot see.
     #
-    # Currently empty, which is the intended resting state.
+    # Empty is the intended resting state; one entry today, below.
     #
     # The last entry was rules/correlation-ids.md: core reworded line 13 when
     # the loop became the owner of methodology.md (#137), and the loop's
@@ -184,7 +184,13 @@ class TestProvisionedSubset(unittest.TestCase):
     # event schemas ahead of the loop, and five entries waived the gap.
     # specfuse-loop 0.31.0 carries the re-vendored copies, the guard failed
     # exactly as written, and the entries are deleted.
-    KNOWN_SCAFFOLD_DIVERGENCES: set[str] = set()
+    #
+    # rules/never-touch.md (specfuse/specfuse#225): core added a paragraph
+    # pointing the generated-tree rule at `specfuse gen-contract`. Clears when a
+    # specfuse-loop release carries the re-vendored rule (specfuse/loop#3702);
+    # `test_no_scaffold_waiver_outlives_its_cause` fails that day, which is the
+    # signal to delete this entry.
+    KNOWN_SCAFFOLD_DIVERGENCES: set[str] = {"rules/never-touch.md"}
 
     def _scaffold_seed(self) -> Path:
         try:

@@ -120,6 +120,8 @@ DELEGATED_COMMANDS: dict[str, tuple[str, str | None, str]] = {
               "run the autonomous conductor over a whole repo"),
     "layout": ("specfuse.loop.layout:main", None,
                "resolve the project's .specfuse/layout.yml"),
+    "gen-contract": ("specfuse.loop.gen_contract:main", None,
+                     "check generated code against the repo's gen-contract.yml"),
     "authoring": ("specfuse.authoring.cli:_run", "specfuse-authoring",
                   "the spec-authoring kit (design/validate/bundle)"),
     "pm": ("specfuse.orchestrator.cli:main", "specfuse-orchestrator",
@@ -165,7 +167,7 @@ def _delegate(target: str, argv: list[str], *, prog: str) -> int:
     """Run a component's console-script main with `argv`, as if it were invoked
     directly.
 
-    Nine of the twelve component mains take no arguments and read `sys.argv`
+    Most of the component mains take no arguments and read `sys.argv`
     themselves, so passing argv is not an option — sys.argv is swapped for the
     duration and restored in a finally. argv[0] is set to `prog` ("specfuse run")
     so the component's own --help and error messages name the way the user
