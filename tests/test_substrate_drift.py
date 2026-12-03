@@ -59,14 +59,20 @@ CONSUMERS = (
 # A waiver is a debt, not a dispensation. Each one must name the direction and
 # what clears it, and `test_no_waiver_outlives_its_cause` deletes the excuse the
 # moment the files agree again.
-# EMPTY, and every consumer currently matches core byte for byte. The three
-# entries here waived specfuse-loop's pre-#135 event schemas while it caught up;
+# EMPTY is the resting state (one entry today, below). The three
+# entries once here waived specfuse-loop's pre-#135 event schemas while it caught up;
 # loop 0.12.1 re-vendored (specfuse/loop#1433) and the floor in pyproject.toml is
 # what keeps them from coming back.
 # The keyed-ID waivers (specfuse/specfuse#232) cleared with specfuse-loop 0.31.0
 # and specfuse-orchestrator 0.9.0, which carry the re-vendored schemas; the
 # feature-mint waiver (#238) with specfuse-orchestrator 0.10.0.
-KNOWN_DIVERGENCES: dict[tuple[str, str], str] = {}
+KNOWN_DIVERGENCES: dict[tuple[str, str], str] = {
+    ("specfuse-orchestrator", "feature-mint.schema.json"): (
+        "core added the optional `track` field (#258) ahead of the orchestrator. "
+        "Clears when a specfuse-orchestrator release re-vendors the schema "
+        "(specfuse/orchestrator#132); test_no_waiver_outlives_its_cause fails "
+        "that day, which is the signal to delete this entry."),
+}
 
 
 def _vendored_dir(import_name: str, subpath: str) -> Path | None:

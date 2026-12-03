@@ -198,6 +198,11 @@ A failed validation run emits **no** transition — the initiative stays in
 `validating`, and guards `validating → planning` for idempotence by scanning
 `/events/INIT-YYYY-NNNN.jsonl` for a prior emission.
 
+**Track.** The registry entry may carry an optional `track:`, the roadmap
+section the initiative appears in. Valid tracks are declared by the project, not
+by core, which only fixes their shape (kebab-case). It is set at mint and has no
+lifecycle of its own. See [the glossary](../methodology/glossary.md#initiative--init-yyyy-nnnn).
+
 `validating → planning` is the **plane handoff**: ownership moves from specs
 (authoring) to pm (orchestrator). Note that the `INIT-` mint happens earlier, at
 `drafting` — the mint is a cross-seam *write*, not the boundary itself.
