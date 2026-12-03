@@ -45,6 +45,9 @@ MINT_PATH = ROOT / "methodology" / "schemas" / "feature-mint.schema.json"
 GLOSSARY = ROOT / "methodology" / "glossary.md"
 MINT_ID = "https://specfuse.dev/methodology/schemas/feature-mint.schema.json"
 MINT_FIELDS = ("correlation_id", "state", "involved_repos", "autonomy_default")
+# Optional fields that originate in core rather than in the orchestrator's schema.
+# `track` (#258): a project-defined roadmap track, checked here for shape only.
+MINT_OPTIONAL = ("track",)
 
 # Keywords that describe rather than constrain. Two schemas that differ only in
 # these accept exactly the same documents.
@@ -140,6 +143,11 @@ FIXTURES = {
         "next_step": {**_NEXT_STEP, "owner": "component-loop",
                       "owner_repo": "specfuse/api", "blocking_on": "PR #290 merge"},
     },
+    "classified into a project-defined track": {
+        "correlation_id": "INIT-2026-0012", "state": "drafting",
+        "involved_repos": ["specfuse/api"], "autonomy_default": "review",
+        "feature_graph": [], "track": "partner-integrations",
+    },
     "terminal state (no next_step required)": {
         "correlation_id": "INIT-2026-0011", "state": "done",
         "involved_repos": ["specfuse/api"], "autonomy_default": "supervised",
@@ -162,7 +170,16 @@ class TestTheMintSchemaItself(unittest.TestCase):
     def test_requires_exactly_the_four_mint_fields(self):
         mint = _mint()
         self.assertEqual(set(MINT_FIELDS), set(mint["required"]))
-        self.assertEqual(set(MINT_FIELDS), set(mint["properties"]))
+        self.assertEqual(set(MINT_FIELDS) | set(MINT_OPTIONAL), set(mint["properties"]))
+
+    def test_track_is_optional_so_existing_registries_validate_unchanged(self):
+        # #258: no migration. An entry minted before tracks existed has none.
+        self.assertNotIn("track", _mint()["required"])
+
+    def test_track_names_no_values(self):
+        # #258: the project declares its tracks; core hard-codes none.
+        self.assertNotIn("enum", _mint()["properties"]["track"])
+        self.assertNotIn("const", _mint()["properties"]["track"])
 
     def test_is_open_so_an_extension_can_add_planning_fields(self):
         # Constraint 1. Under `allOf`, a closed base rejects task_graph before the
@@ -223,6 +240,17 @@ class TestTheMintSchemaRejects(unittest.TestCase):
     def test_the_valid_baseline_passes(self):
         self.assertTrue(self.validator.is_valid(self.valid))
 
+    def test_track_accepts_kebab_case(self):
+        for track in ("product", "internal", "partner-integrations", "mobile2", "v2-api"):
+            with self.subTest(track=track):
+                self.assertTrue(self.validator.is_valid({**self.valid, "track": track}))
+
+    def test_track_rejects_anything_but_kebab_case(self):
+        for track in ("Product", "product_line", "", "-product", "product-",
+                      "product--line", "2fa", "product line", ["product"]):
+            with self.subTest(track=track):
+                self.assertFalse(self.validator.is_valid({**self.valid, "track": track}))
+
     def test_each_constraint_bites(self):
         cases = {
             "sub-unit correlation id": self._invalid(correlation_id="FEAT-2026-0042/T01"),
@@ -274,7 +302,8 @@ class TestStrictWeakeningOfTheOrchestrator(unittest.TestCase):
         if MINT_ID in _refs(orchestrator):
             # The fields should no longer be restated; restating them is a second
             # home for one fact, which is the drift this split exists to end.
-            restated = set(orchestrator.get("properties", {})) & set(MINT_FIELDS)
+            restated = (set(orchestrator.get("properties", {}))
+                        & (set(MINT_FIELDS) | set(MINT_OPTIONAL)))
             self.assertEqual(set(), restated,
                              "the orchestrator extension restates mint fields; they "
                              "belong to core now")

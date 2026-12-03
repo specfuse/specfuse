@@ -100,6 +100,9 @@ class TestEntryPoints(unittest.TestCase):
         self.assertIsNone(cli.DELEGATED_COMMANDS["layout"][1])
         self.assertNotIn("specfuse-layout", cli.ALIAS_TO_SUBCOMMAND)
         self.assertNotIn("specfuse-layout", _section("project.scripts"))
+        self.assertIsNone(cli.DELEGATED_COMMANDS["gen-contract"][1])
+        self.assertNotIn("specfuse-gen-contract", cli.ALIAS_TO_SUBCOMMAND)
+        self.assertNotIn("specfuse-gen-contract", _section("project.scripts"))
 
 
 class TestSuiteDependencies(unittest.TestCase):

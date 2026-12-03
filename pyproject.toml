@@ -58,7 +58,9 @@ classifiers = [
 #
 # specfuse-loop 0.30.0: `layout` delegates to `specfuse.loop.layout:main`, which
 # first exists in 0.30.0 (FEAT-2026-0224). Older loops make `specfuse layout` an
-# ImportError at run time.
+# ImportError at run time. Likewise `gen-contract` delegates to
+# `specfuse.loop.gen_contract:main`, first shipped in 0.31.0 (specfuse/loop#3536);
+# the 0.31.0 floor below already covers it.
 #
 # specfuse-loop>=0.31.0 and specfuse-orchestrator>=0.10.0: the same correctness
 # argument as 0.12.1, for project-keyed feature IDs (FEAT-<KEY>-YYYY-NNNN, #232).
