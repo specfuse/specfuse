@@ -106,6 +106,7 @@ The component tools are subcommands:
 | `specfuse monitor`, `monitor-lint` | the monitoring CLI and its linter | `specfuse-loop` |
 | `specfuse stats` | event statistics for a repo's loop | `specfuse-loop` |
 | `specfuse layout` | resolve the project's `.specfuse/layout.yml` (`get`, `check`, `link`) | `specfuse-loop` |
+| `specfuse gen-contract` | check a component repo's generated code against its `gen-contract.yml` ([the contract](methodology/concepts/generated-code-contract.md)) | `specfuse-loop` |
 | `specfuse authoring` | design / validate / bundle specs | `specfuse-authoring` |
 | `specfuse pm` | multi-repo initiative coordination | `specfuse-orchestrator` |
 | `specfuse poller`, `runner` | the orchestrator's poller and agent runner | `specfuse-orchestrator` |
