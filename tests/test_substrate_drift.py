@@ -66,14 +66,7 @@ CONSUMERS = (
 # The keyed-ID waivers (specfuse/specfuse#232) cleared with specfuse-loop 0.31.0
 # and specfuse-orchestrator 0.9.0, which carry the re-vendored schemas; the
 # feature-mint waiver (#238) with specfuse-orchestrator 0.10.0.
-KNOWN_DIVERGENCES: dict[tuple[str, str], str] = {
-    ("specfuse-orchestrator", "feature-mint.schema.json"): (
-        "core added the optional `track` field (#258), then `theme` and `scores` "
-        "(#265), ahead of the orchestrator. Clears when a specfuse-orchestrator "
-        "release re-vendors the schema carrying all three (specfuse/orchestrator#132, "
-        "#141); test_no_waiver_outlives_its_cause fails that day, which is the "
-        "signal to delete this entry."),
-}
+KNOWN_DIVERGENCES: dict[tuple[str, str], str] = {}
 
 
 def _vendored_dir(import_name: str, subpath: str) -> Path | None:
