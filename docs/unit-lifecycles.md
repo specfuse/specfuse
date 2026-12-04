@@ -203,6 +203,12 @@ section the initiative appears in. Valid tracks are declared by the project, not
 by core, which only fixes their shape (kebab-case). It is set at mint and has no
 lifecycle of its own. See [the glossary](../methodology/glossary.md#initiative--init-yyyy-nnnn).
 
+**Theme and scores.** The entry may also carry an optional `theme:` (a
+project-declared planning subject, the same shape as a track) and `scores:` (the
+estimate under authoring's scoring model). Both are copied from the idea at mint
+and, like the track, have no lifecycle of their own. See
+[the glossary](../methodology/glossary.md#initiative--init-yyyy-nnnn).
+
 `validating → planning` is the **plane handoff**: ownership moves from specs
 (authoring) to pm (orchestrator). Note that the `INIT-` mint happens earlier, at
 `drafting` — the mint is a cross-seam *write*, not the boundary itself.

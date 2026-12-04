@@ -68,10 +68,11 @@ CONSUMERS = (
 # feature-mint waiver (#238) with specfuse-orchestrator 0.10.0.
 KNOWN_DIVERGENCES: dict[tuple[str, str], str] = {
     ("specfuse-orchestrator", "feature-mint.schema.json"): (
-        "core added the optional `track` field (#258) ahead of the orchestrator. "
-        "Clears when a specfuse-orchestrator release re-vendors the schema "
-        "(specfuse/orchestrator#132); test_no_waiver_outlives_its_cause fails "
-        "that day, which is the signal to delete this entry."),
+        "core added the optional `track` field (#258), then `theme` and `scores` "
+        "(#265), ahead of the orchestrator. Clears when a specfuse-orchestrator "
+        "release re-vendors the schema carrying all three (specfuse/orchestrator#132, "
+        "#141); test_no_waiver_outlives_its_cause fails that day, which is the "
+        "signal to delete this entry."),
 }
 
 

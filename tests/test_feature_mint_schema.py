@@ -29,12 +29,14 @@ skips neither:
 from __future__ import annotations
 
 import copy
+import datetime
 import importlib.util
 import json
 import re
 import unittest
 from pathlib import Path
 
+import yaml
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
@@ -47,7 +49,10 @@ MINT_ID = "https://specfuse.dev/methodology/schemas/feature-mint.schema.json"
 MINT_FIELDS = ("correlation_id", "state", "involved_repos", "autonomy_default")
 # Optional fields that originate in core rather than in the orchestrator's schema.
 # `track` (#258): a project-defined roadmap track, checked here for shape only.
-MINT_OPTIONAL = ("track",)
+# `theme` (#265): a project-defined planning theme, the same shape as `track`.
+# `scores` (#265): the estimate under authoring's backlog scoring model.
+MINT_OPTIONAL = ("track", "theme", "scores")
+CRITERIA = ("ci", "bv", "tf", "coi", "r")
 
 # Keywords that describe rather than constrain. Two schemas that differ only in
 # these accept exactly the same documents.
@@ -148,6 +153,13 @@ FIXTURES = {
         "involved_repos": ["specfuse/api"], "autonomy_default": "review",
         "feature_graph": [], "track": "partner-integrations",
     },
+    "themed and scored": {
+        "correlation_id": "INIT-2026-0013", "state": "drafting",
+        "involved_repos": ["specfuse/api"], "autonomy_default": "review",
+        "feature_graph": [], "track": "product", "theme": "supplier-cost",
+        "scores": {"ci": 7, "bv": 6, "tf": 8, "coi": 4, "r": 3,
+                   "criteria_revision": 1, "estimated": "2026-12-04"},
+    },
     "terminal state (no next_step required)": {
         "correlation_id": "INIT-2026-0011", "state": "done",
         "involved_repos": ["specfuse/api"], "autonomy_default": "supervised",
@@ -180,6 +192,29 @@ class TestTheMintSchemaItself(unittest.TestCase):
         # #258: the project declares its tracks; core hard-codes none.
         self.assertNotIn("enum", _mint()["properties"]["track"])
         self.assertNotIn("const", _mint()["properties"]["track"])
+
+    def test_theme_and_scores_are_optional_so_existing_registries_validate_unchanged(self):
+        # #265: no migration, same as track.
+        for field in ("theme", "scores"):
+            with self.subTest(field=field):
+                self.assertNotIn(field, _mint()["required"])
+
+    def test_theme_names_no_values(self):
+        # #265: the project declares its themes; core hard-codes none.
+        self.assertNotIn("enum", _mint()["properties"]["theme"])
+        self.assertNotIn("const", _mint()["properties"]["theme"])
+
+    def test_theme_has_the_same_shape_as_track(self):
+        props = _mint()["properties"]
+        self.assertEqual(_constraints(props["track"]), _constraints(props["theme"]))
+
+    def test_scores_stores_the_criteria_never_the_score(self):
+        # #265: the score depends on the quarter's weights, so a stored one goes
+        # stale the day the weights change. authoring's `rank` computes it.
+        scores = _mint()["properties"]["scores"]
+        self.assertEqual(set(CRITERIA), set(scores["required"]))
+        self.assertEqual(set(CRITERIA) | {"criteria_revision", "estimated"},
+                         set(scores["properties"]))
 
     def test_is_open_so_an_extension_can_add_planning_fields(self):
         # Constraint 1. Under `allOf`, a closed base rejects task_graph before the
@@ -250,6 +285,54 @@ class TestTheMintSchemaRejects(unittest.TestCase):
                       "product--line", "2fa", "product line", ["product"]):
             with self.subTest(track=track):
                 self.assertFalse(self.validator.is_valid({**self.valid, "track": track}))
+
+    def test_theme_accepts_kebab_case(self):
+        for theme in ("workforce", "supplier-cost", "compliance", "t2-ops"):
+            with self.subTest(theme=theme):
+                self.assertTrue(self.validator.is_valid({**self.valid, "theme": theme}))
+
+    def test_theme_rejects_anything_but_kebab_case(self):
+        for theme in ("Workforce", "supplier_cost", "", "-ops", "ops-", "a--b",
+                      "2fa", "supplier cost", ["workforce"]):
+            with self.subTest(theme=theme):
+                self.assertFalse(self.validator.is_valid({**self.valid, "theme": theme}))
+
+    def test_scores_accepts_the_criteria_alone_or_with_provenance(self):
+        bare = dict(zip(CRITERIA, (1, 10, 5, 1, 10), strict=True))
+        full = {**bare, "criteria_revision": 3, "estimated": "2026-12-04"}
+        for name, scores in (("criteria only", bare), ("with provenance", full)):
+            with self.subTest(case=name):
+                self.assertTrue(self.validator.is_valid({**self.valid, "scores": scores}))
+
+    def test_scores_rejects_what_the_model_does_not_allow(self):
+        bare = dict(zip(CRITERIA, (7, 6, 8, 4, 3), strict=True))
+        cases = {
+            "not an object": [7, 6, 8, 4, 3],
+            "unknown key": {**bare, "score": 72},
+            "criteria revision 0": {**bare, "criteria_revision": 0},
+            "estimated not a date": {**bare, "estimated": "04/12/2026"},
+            "estimated month 13": {**bare, "estimated": "2026-13-01"},
+            "estimated with a time": {**bare, "estimated": "2026-12-04T10:00:00Z"},
+        }
+        for criterion in CRITERIA:
+            cases[f"missing {criterion}"] = {k: v for k, v in bare.items() if k != criterion}
+            for bad in (0, 11, 7.5, "7", True, None):
+                cases[f"{criterion}={bad!r}"] = {**bare, criterion: bad}
+        for name, scores in cases.items():
+            with self.subTest(case=name):
+                self.assertFalse(self.validator.is_valid({**self.valid, "scores": scores}))
+
+    def test_estimated_must_be_quoted_in_yaml(self):
+        # Registry frontmatter is read with yaml.safe_load (YAML 1.1), which turns
+        # an unquoted date into datetime.date. The schema says string, so the
+        # quoted form is the only one that validates. Pinned so the description's
+        # advice stays true.
+        criteria = "ci: 7\n  bv: 6\n  tf: 8\n  coi: 4\n  r: 3\n"
+        unquoted = yaml.safe_load(f"scores:\n  {criteria}  estimated: 2026-12-04\n")
+        quoted = yaml.safe_load(f"scores:\n  {criteria}  estimated: \"2026-12-04\"\n")
+        self.assertIsInstance(unquoted["scores"]["estimated"], datetime.date)
+        self.assertFalse(self.validator.is_valid({**self.valid, **unquoted}))
+        self.assertTrue(self.validator.is_valid({**self.valid, **quoted}))
 
     def test_each_constraint_bites(self):
         cases = {

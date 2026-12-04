@@ -55,6 +55,18 @@ feature-decomposition into features.
   exist, their order and their titles; core names none. One track per entry,
   set at mint, optional: absent means unclassified, and a project that declares
   no tracks never needs one. Schema: `schemas/feature-mint.schema.json`.
+- May carry a **theme** (`theme:`): the subject it is grouped under for planning
+  and review, such as `workforce` or `compliance`. Same shape and rules as a
+  track (project-defined kebab-case, declared by the project, one per entry,
+  optional), and independent of it: a theme can hold entries from several
+  tracks. A grouping only, never a scoring input.
+- May carry **scores** (`scores:`): the estimate it was minted on, under the
+  backlog scoring model `specfuse/authoring` owns. Five criteria, each an
+  integer 1–10 (`ci` customer impact, `bv` business value, `tf` strategic fit,
+  `coi` cost of implementation, `r` risk), plus optional `criteria_revision`
+  and `estimated` (a quoted `YYYY-MM-DD`). The score itself is never stored: it
+  depends on the quarter's weights and is computed on demand. Optional; absent
+  means never estimated.
 
 ### Feature
 A spec-driven *or directly-authored* unit of value. Owns an ordered list of
