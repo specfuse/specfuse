@@ -8,7 +8,7 @@ Copyright 2026 Specfuse Contributors
 Licensed under the Apache License, Version 2.0. See LICENSE.
 -->
 
-# Specs agent — ideation-shape skill (v0.1)
+# Specs agent — ideation-shape skill (v0.2)
 
 > **Model B (docs/naming-convention.md).** Shapes a captured backlog idea into an
 > candidate **initiative** whose specs can be authored. Sits between `ideation-capture` (records
@@ -40,6 +40,10 @@ In scope:
   readable file answers.
 - Writing the dossier sections, the `Mint plan`, the `Decision log`, and the
   readiness checklist.
+- **Scoring**: estimating the dossier's `scores` against the project's
+  `docs/product/scoring/criteria.md` before `ready`, and logging every re-estimate.
+- Setting or correcting `track` and `theme`, under the same rules as
+  `ideation-capture` §3.
 - **Bundling**: when several ideas are one initiative, designating a lead dossier,
   setting `bundles:` on it and `bundled_into:` on the followers, and keeping every
   bundled row's state in step.
@@ -53,6 +57,11 @@ Out of scope:
 - **Drafting actual specs** (OpenAPI/AsyncAPI/Arazzo under `/product/`) — that is
   spec-drafting at `drafting`, after intake. Scope here stays coarse.
 - **Decomposition into features** — the PM's job after `planning`.
+- **Writing the criteria or the weights** — `criteria.md` and
+  `scoring/priorities/*.yml` are the product owner's. This skill reads them and
+  never edits them to make an estimate fit.
+- **Computing or storing the score** — the score depends on the quarter's weights;
+  `specfuse authoring rank` renders it. The dossier keeps only the five estimates.
 
 ## Inputs
 
@@ -62,6 +71,11 @@ Out of scope:
 4. Product grounding: `docs/product/`, `docs/business/`, existing `/product/` specs,
    and the orchestrator `roadmap.md` + `features/INIT-*.md` (overlap / supersede /
    unblock relationships with already-minted work).
+5. `docs/product/scoring/criteria.md` — what each criterion means for this project,
+   its 1/5/10 anchors, the COI buckets, and its `revision:`. **Absent means the
+   project has not adopted scoring**; see §5.
+6. `<orchestrator>/project/tracks.yml` and `themes.yml` — optional, read-only, for the
+   membership check (`ideation-capture` §Inputs says how `<orchestrator>` resolves).
 
 ## Procedure
 
@@ -100,8 +114,9 @@ Aim at the four readiness criteria specifically:
 - Value — the one-sentence user-observable outcome.
 - Scope + boundary — coarse in/out; bounded enough to mint.
 - Target repos — which components it spans.
-Plus any **[blocking]** unknown that would stop intake, and (if raised in step 2)
-the bundling decision. Non-blocking unknowns are recorded as `[carry]` and ride into
+Plus any **[blocking]** unknown that would stop intake, (if raised in step 2)
+the bundling decision, track and theme when the dossier has neither, and (when the
+project scores, §5) the proposed estimate for the human to confirm or adjust. Non-blocking unknowns are recorded as `[carry]` and ride into
 `drafting`.
 
 ### 4. Write the dossier + readiness
@@ -113,17 +128,67 @@ Append a dated `Decision log` line for any consequential call. Check each readin
 box now satisfied. Flip dossier `state:` to `shaping` on first substantive edit and
 mirror it to the index row.
 
-### 5. Apply bundling (if decided)
+### 5. Estimate the scores
+
+**When `docs/product/scoring/criteria.md` is absent, skip this step** and say once in
+the result that the project does not score its backlog yet (starter:
+`.specfuse/authoring/templates/backlog-scoring-criteria.template.md`). Scoring is
+optional; an unscored project reaches `ready` exactly as before.
+
+When it is present, the dossier carries a `scores` block before it can be `ready`:
+
+```yaml
+scores:
+  ci: 7                  # customer impact, 1-10, higher is better
+  bv: 6                  # business value
+  tf: 8                  # strategic fit
+  coi: 4                 # cost of implementation, higher is worse
+  r: 3                   # risk, higher is worse
+  criteria_revision: 2   # criteria.md `revision:` this estimate was made under
+  estimated: "YYYY-MM-DD"  # today, quoted
+```
+
+1. **Propose, then confirm.** For each criterion propose an integer 1–10 with one
+   line of evidence: the anchor in `criteria.md` it matches, and the dossier section
+   that places it there (Value & outcome for CI and BV, Sizing & risk and Affected
+   repos for COI and R). COI uses the project's buckets, not a guess at agent cost.
+   Put the five proposals in the batched round (§3); the human's numbers win.
+2. **Never invent a number.** If a criterion has no evidence and the human gives
+   none, leave the whole `scores` block out and name the gap; do not write a
+   placeholder 5. A partial block is invalid (`rank` rejects it).
+3. **Write the block** with `criteria_revision` set to `criteria.md`'s current
+   `revision:` and `estimated` to today, **quoted** (`estimated: "2026-12-04"`).
+   Unquoted, YAML reads a date object; the registry schema takes a string and
+   rejects it at mint, and `rank` rejects it before that. Write no other keys:
+   the block is closed to the seven shown.
+4. **Re-estimates are logged.** When the dossier already has `scores` and is in
+   `shaping` or later, any changed value gets a dated `Decision log` line with the old
+   and new values and the reason, e.g. `2026-12-04 — re-estimated COI 4 → 7: needs
+   the supplier repo too.` Update `criteria_revision` and `estimated` with it.
+   Re-scoring because `criteria.md` moved to a newer revision is a re-estimate too,
+   even when every number stays the same.
+5. **Bundles score once, on the lead.** Followers carry no `scores`; `rank` skips
+   them. When a bundle forms after followers were scored, estimate the bundle as a
+   whole on the lead and remove the followers' blocks, logging both.
+6. Theme and track are not inputs. Do not nudge a score because of the subject.
+
+After writing, point at `specfuse authoring rank` to refresh
+`docs/product/BACKLOG_RANKED.md`. Do not run it unless asked: the ranking belongs to
+the groom, not to one idea's shaping.
+
+### 6. Apply bundling (if decided)
 
 On a confirmed bundle: pick the lead dossier, set its `bundles: [IDEA-…]`, set each
 follower's `bundled_into: <lead>`, and record the rationale in the lead's
 `Related ideas & bundling` section + `Decision log`. Followers shape toward the same
 `ready` as the lead; at mint they all flip to `minted` on the lead's INIT.
 
-### 6. Flip to ready (or stop at shaping)
+### 7. Flip to ready (or stop at shaping)
 
-If all four readiness boxes are checked and no `[blocking]` unknown remains, set the
-dossier + row to `ready`. If a box can't be checked, leave it `shaping` and name
+If all four readiness boxes are checked, no `[blocking]` unknown remains, and —
+when the project scores (§5) — the dossier (or, for a bundle, the lead) has a
+complete `scores` block, set the dossier + row to `ready`. A missing estimate is
+named like a missing readiness box; it is not a fifth checklist item in the dossier. If a box can't be checked, leave it `shaping` and name
 exactly what's missing.
 
 **`ready` means cleared to have its specs authored — not cleared to mint.** Tell
@@ -152,7 +217,7 @@ human work-unit review at `arm-gate`, the validation oracle, the
 whole-tree-validates and structural-assertion rules. A backlog state offers none
 of that, which is why this skill still ends at `ready` and hands off.
 
-### 7. Result
+### 8. Result
 
 Emit the RESULT block. `status: complete` = dossier written and state advanced
 (`shaping` or `ready`) honestly per the checklist, with the index row in step. Never
@@ -160,7 +225,8 @@ check a box the evidence doesn't support to force a `ready`.
 
 ## Version
 
-**v0.1.** One batched question round; four readiness criteria; lead/follower
-bundling. Expected to grow as real ideas are shaped — which criterion most often
+**v0.2.** One batched question round; four readiness criteria; lead/follower
+bundling. v0.2 adds the scoring estimate before `ready` and track/theme
+(authoring#215, decision `docs/decision-backlog-themes-and-scoring.md`). Expected to grow as real ideas are shaped — which criterion most often
 blocks `ready`, how often ideas genuinely bundle, and how much overlap-probing earns
 its cost.

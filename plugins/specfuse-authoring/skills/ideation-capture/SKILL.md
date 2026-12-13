@@ -8,7 +8,7 @@ Copyright 2026 Specfuse Contributors
 Licensed under the Apache License, Version 2.0. See LICENSE.
 -->
 
-# Specs agent — ideation-capture skill (v0.1)
+# Specs agent — ideation-capture skill (v0.2)
 
 > **Model B (docs/naming-convention.md).** Captures a candidate **initiative** into
 > the ideation backlog — the pre-intake fuzzy front end. This skill is upstream of
@@ -35,7 +35,9 @@ In scope:
   `.specfuse/authoring/templates/initiative-backlog.template.md`
   and the `docs/product/backlog/` folder if they do not yet exist.
 - Allocating the next sequential `IDEA-NNN` and a kebab `<slug>` from the title.
-- Appending one `idea`-state index row (title, state, repos-if-known, dossier link).
+- Appending one `idea`-state index row (title, state, track, theme, repos-if-known, dossier link).
+- Recording the idea's `track` and `theme` when the human gives them (one optional
+  question, below).
 - Creating the stub dossier from
   `.specfuse/authoring/templates/initiative-idea-dossier.template.md`,
   filling only what the human volunteered; the rest stays template placeholders.
@@ -46,12 +48,22 @@ Out of scope:
 - **Minting an `INIT-` id or creating a registry** — the `initiative-intake` skill;
   capture never touches the orchestrator repo.
 - **Triage / reprioritization** — the `ideation-groom` skill.
+- **Scoring** — `ideation-shape` estimates `scores`; capture never asks for them.
+- **Declaring a track or theme** — `project/tracks.yml` and `project/themes.yml`
+  belong to the orchestration repo; capture only reads them.
 
 ## Inputs
 
 1. A title (required) and any free-form blurb the human offers — **or** `--from-issue <url>`, below.
 2. `docs/product/INITIATIVE_BACKLOG.md` — to read the max `IDEA-NNN` and append.
 3. `docs/product/backlog/` — the dossier folder (created if absent).
+4. `<orchestrator>/project/tracks.yml` and `<orchestrator>/project/themes.yml` —
+   optional, read-only: the project's declared tracks and themes. `<orchestrator>`
+   resolves as in `prepare-handoff` §"Resolving the orchestration repo":
+   `repos.orchestrator` from `.specfuse/authoring/config.yml`
+   (`python3 scripts/specfuse/authoring-config.py repos.orchestrator`), else
+   `../orchestrator`. Both files have the same shape: a `tracks:` / `themes:` list
+   of entries with `id`, `title` and an optional `description`.
 
 ### `--from-issue <url>` — capture an idea somebody filed on GitHub
 
@@ -89,21 +101,46 @@ Scan existing `IDEA-NNN` rows, take `max + 1` (or `001`), zero-pad to three digi
 Derive a kebab `<slug>` from the title. IDs are transient and sequential; never
 reuse a retired ID.
 
-### 3. Write the index row
+### 3. Track and theme — one optional question
 
-Add the row: `State: idea`, `INIT: —`, repos if the human named them else blank,
-`Dossier` linking `backlog/IDEA-NNN-<slug>.md`. Keep the `## IDEA-NNN` index
+Ask once, in one line, and accept "skip": *"Track and theme? (optional — e.g.
+`product` / `workforce`; skip to leave both unset)"*. When the declaration files
+resolve, list their ids in the question so the human picks rather than types.
+Skip this question when the human already named them, and never ask a follow-up.
+
+- **One theme per idea.** A second subject goes in the dossier's "Related ideas &
+  bundling" section, not in a second theme: a multi-tagged idea is counted in every
+  grouped view.
+- **Both must be kebab-case** (`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`). Normalize an obvious
+  spelling (`Supplier Cost` → `supplier-cost`) and say so.
+- **When `themes.yml` (or `tracks.yml`) declares entries**, the value must be one of
+  their ids. If it is not, show the declared ids and let the human pick one or leave
+  it unset. Do not record an undeclared value: the orchestrator rejects it at mint.
+  A new theme is declared in the orchestration repo, which capture never writes.
+- **When the file is absent or empty**, any kebab-case value is accepted.
+- **When the orchestration repo does not resolve**, accept any kebab-case value and
+  say in the result that membership was not checked. This is enrichment; it never
+  blocks a capture.
+- Neither field is a scoring input. Unset is a valid, final answer.
+
+### 4. Write the index row
+
+Add the row: `State: idea`, `INIT: —`, Track and Theme (`—` when unset), repos if
+the human named them else blank, `Dossier` linking `backlog/IDEA-NNN-<slug>.md`.
+If the index table predates the Track and Theme columns, keep its shape (do not
+restructure someone's index in a capture) and say that `/ideation-groom` adds them. Keep the `## IDEA-NNN` index
 section to a one-line summary + dossier link (the rich content goes in the
 dossier, not here).
 
-### 4. Write the stub dossier
+### 5. Write the stub dossier
 
 Create `docs/product/backlog/IDEA-NNN-<slug>.md` from the dossier template. Set
-frontmatter `idea_id`, `slug`, `state: idea`. Fill any section the human
+frontmatter `idea_id`, `slug`, `state: idea`, and `track` / `theme` (or leave them
+`null`). Leave the commented `scores` block as it is. Fill any section the human
 volunteered; leave the rest as placeholders. Do **not** ask follow-up questions —
 an empty-but-captured idea is the success state.
 
-### 5. Result
+### 6. Result
 
 Emit the RESULT block per the shared result contract. `status: complete` = index
 row + stub dossier written. Point the human at `/ideation-shape IDEA-NNN` for when
@@ -111,5 +148,8 @@ they want to flesh it out.
 
 ## Version
 
-**v0.1.** Deliberately minimal — one row, no interrogation. The friction budget for
-capture is near zero; resist adding prompts here.
+**v0.2.** Deliberately minimal — one row, no interrogation. The friction budget for
+capture is near zero; resist adding prompts here. v0.2 spends it on exactly one
+optional question, track and theme (authoring#215, decision
+`docs/decision-backlog-themes-and-scoring.md`), because grouping an idea later costs a
+re-read of every dossier and the human knows the answer at capture time.
