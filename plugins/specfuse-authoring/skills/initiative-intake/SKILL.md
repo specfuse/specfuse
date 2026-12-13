@@ -8,7 +8,7 @@ Copyright 2026 Specfuse Contributors
 Licensed under the Apache License, Version 2.0. See LICENSE.
 -->
 
-# Initiative intake — v1.0
+# Initiative intake — v1.1
 
 Creates a new **initiative's** registry entry in the orchestration repo, mints the initiative
 correlation ID (`INIT-YYYY-NNNN`), emits the `initiative_created` event, and sets the state to
@@ -118,6 +118,10 @@ Then:
 already asserts it. Requiring a manifest would fail intake on a legitimately manifest-less path
 instead of saying the specs are not done.
 
+**Both paths carry the dossier's classification and estimate.** Whichever source, intake copies
+the lead dossier's `track`, `theme` and `scores` into the registry (Step 3, "Classification and
+estimate"). They are optional; a dossier without them mints exactly as before.
+
 **Intake-eligible state.** `specified` for the manifest path, `ready` for the dossier-only path.
 An idea whose whole deliverable is the spec tree never reaches intake at all — it is recorded
 `delivered` and no `INIT-` is minted, because an initiative no component repo will implement is
@@ -181,8 +185,47 @@ feature_graph: []
 # Only when intake ran from a handoff manifest:
 specs_source: <path to the manifest, as the dossier's `handoff` records it>
 specs_authored_by: <the dossier's `graduated_to`, e.g. FEAT-2026-0002>
+# Only when the dossier sets them (see "Classification and estimate"):
+track: <the dossier's track>
+theme: <the dossier's theme>
+scores:
+  ci: <1-10>
+  bv: <1-10>
+  tf: <1-10>
+  coi: <1-10>
+  r: <1-10>
+  criteria_revision: <the dossier's, when present>
+  estimated: "<YYYY-MM-DD, quoted>"
 ---
 ```
+
+#### Classification and estimate
+
+Copy `track`, `theme` and `scores` from the dossier: the **lead** dossier for a bundle, since
+followers carry none (`ideation-shape` §5). The registry keeps the estimate the initiative was
+minted on; nothing in the authoring plane updates it afterwards, and the score itself is never
+stored, because it depends on the quarter's weights (`specfuse authoring rank` renders it).
+
+- **Copy, never compute or default.** Each field is copied as the dossier has it, or left out.
+  Do not ask the human for a missing estimate here: a `ready` idea without one is
+  `ideation-shape`'s to fix, and minting without one is legal.
+- **Leave a field out when the dossier has it unset.** Do not write `track: null` or
+  `theme: null`: the schema types both as kebab-case strings, so `null` fails validation.
+- **Copy `scores` whole and closed.** The five criteria are required whenever the block is
+  present, and only `ci`, `bv`, `tf`, `coi`, `r`, `criteria_revision` and `estimated` are
+  accepted (`additionalProperties: false`). An incomplete block in the dossier is a stop, not a
+  partial copy: report it and send the idea back to `/ideation-shape`.
+- **Write `estimated` quoted**, `estimated: "2026-12-04"`, even when the dossier has it unquoted.
+  Unquoted, YAML reads a date object and `validate-frontmatter` rejects it.
+- **Theme and track membership is the orchestration repo's check.** Step 4's validation rejects
+  a value not declared in `project/themes.yml` / `project/tracks.yml` when those files declare
+  entries. On that error do not drop or rename the field to get past it: report it, and let the
+  human either declare the value there or fix the dossier and rerun.
+- **Needs `specfuse-orchestrator` 0.11.0 or later** in the orchestration repo, the first release
+  whose vendored `feature-mint.schema.json` carries `track`, `theme` and `scores`. An older one
+  rejects all three as unknown properties. When validation fails that way, say the orchestrator
+  needs upgrading rather than dropping the fields; dropping them loses the estimate the
+  initiative was minted on.
 
 `feature_graph` is an empty array — decomposing the initiative into dispatched features is the PM
 agent's concern after `planning`. **When a manifest was supplied, the PM reads its component
@@ -264,7 +307,8 @@ Only after all checks pass does the skill report completion.
 ## Worked example
 
 **Human input:** title "Weekly roster generation"; repos `acme/backend`,
-`acme/ai-service`; autonomy `review`.
+`acme/ai-service`; autonomy `review`. The lead dossier sets `track: product`,
+`theme: workforce` and a `scores` estimate.
 
 **Step 1–2 — Ordinal:** list `/features/INIT-2026-*.md` → finds `INIT-2026-0001.md` (+ its
 `-plan.md` / `-issues-dryrun.md` sidecars, excluded). `max_NNNN` = 0001 → candidate 0002.
@@ -281,6 +325,16 @@ involved_repos:
   - acme/ai-service
 autonomy_default: review
 feature_graph: []
+track: product
+theme: workforce
+scores:
+  ci: 7
+  bv: 6
+  tf: 8
+  coi: 4
+  r: 3
+  criteria_revision: 1
+  estimated: "2026-12-04"
 ---
 ```
 
@@ -328,6 +382,7 @@ features after `planning`.
 2. **Defaulting autonomy without asking.** Never silently assume `review`; the human's choice is load-bearing downstream.
 3. **Drafting body content.** Placeholders only — spec content is the spec-drafting skill's concern.
 4. **Populating `feature_graph`.** It is `[]` at intake. Decomposing the initiative into dispatched features is the PM agent's job after `planning`.
-5. **Minting under the wrong root.** Initiatives are `INIT-YYYY-NNNN`. Do not mint `FEAT-` (the legacy feature root / component-local loop root) for an initiative.
-6. **Treating `source_version` as a version to look up.** It is the constant `"n/a"` for this role; there is no agent-version file to read and none to eye-cache.
-7. **Appending the event before validation**, or using `cat >>` instead of the safe `printf '%s\n'` append.
+5. **Re-estimating, nulling or dropping the classification at mint.** `track`, `theme` and `scores` are copied from the dossier or left out. An estimate changed here has no decision-log line behind it; a `null` fails the schema; a field dropped to get past validation loses what the initiative was minted on.
+6. **Minting under the wrong root.** Initiatives are `INIT-YYYY-NNNN`. Do not mint `FEAT-` (the legacy feature root / component-local loop root) for an initiative.
+7. **Treating `source_version` as a version to look up.** It is the constant `"n/a"` for this role; there is no agent-version file to read and none to eye-cache.
+8. **Appending the event before validation**, or using `cat >>` instead of the safe `printf '%s\n'` append.

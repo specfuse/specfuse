@@ -1,6 +1,6 @@
 ---
 name: ideation-groom
-description: "Periodically triage the whole initiative ideation backlog -- surfacing ideas whose specs are authored and awaiting a mint decision, parking stale ones, and flagging internal dupes, items overtaken by minted work, under-shaped entries, bundle drift, undated feature starts, and orphaned dossiers. The backlog analog of the PM's roadmap-sync: report-first, read-mostly (orchestrator registries/roadmap read-only), writing only the backlog index and never deleting a row or dossier."
+description: "Periodically triage the whole initiative ideation backlog -- surfacing ideas whose specs are authored and awaiting a mint decision, parking stale ones, and flagging internal dupes, items overtaken by minted work, under-shaped entries, bundle drift, undated feature starts, orphaned dossiers, unscored `ready` ideas, undeclared themes and estimates under an older criteria revision; shows the ranking grouped by track and theme. The backlog analog of the PM's roadmap-sync: report-first, read-mostly (orchestrator registries/roadmap read-only), writing only the backlog index and the generated BACKLOG_RANKED.md, never deleting a row or dossier."
 ---
 
 <!--
@@ -8,12 +8,13 @@ Copyright 2026 Specfuse Contributors
 Licensed under the Apache License, Version 2.0. See LICENSE.
 -->
 
-# Specs agent — ideation-groom skill (v0.1)
+# Specs agent — ideation-groom skill (v0.3)
 
 > **Model B (docs/naming-convention.md).** Periodic triage of the initiative
 > ideation backlog. The backlog analog of the PM's `roadmap-sync`: keeps the
-> pre-intake list honest and surfaces what's ready to mint. Read-mostly; the sole
-> writer is `docs/product/INITIATIVE_BACKLOG.md`.
+> pre-intake list honest and surfaces what's ready to mint. Read-mostly; it writes
+> `docs/product/INITIATIVE_BACKLOG.md` and regenerates `docs/product/BACKLOG_RANKED.md`
+> through `specfuse authoring rank`.
 
 When this file and the specs agent role config disagree, **the role config
 wins and this file is wrong.** Raise an escalation rather than reconciling silently.
@@ -33,6 +34,9 @@ In scope:
 - Reading every backlog item + the orchestrator `roadmap.md` and `features/INIT-*.md`
   (to detect items overtaken by already-minted work).
 - Reporting the triage classes below.
+- Showing the ranking grouped by track, then theme, when the project scores.
+- Regenerating `docs/product/BACKLOG_RANKED.md` with `specfuse authoring rank`. That
+  file is generated and never hand-edited, so refreshing it is not a judgment call.
 - On accept: reordering by priority, flipping stale items to `parked`, recording
   `dropped` decisions with a one-line why, and fixing unambiguous bundle-drift.
 
@@ -43,6 +47,11 @@ Out of scope:
   human running the `initiative-intake` skill.
 - **Shaping an item** — that is the `ideation-shape` skill;
   groom points at it for under-shaped items, doesn't do the shaping.
+- **Estimating or changing a score**, and editing `criteria.md` or the priorities
+  files. Groom flags estimates; `ideation-shape` makes them; the product owner owns
+  the criteria and the weights.
+- **Computing scores itself.** The ranking comes from `specfuse authoring rank`, so
+  the report and the file always agree.
 - **Touching the orchestrator repo** — registries and roadmap are read-only here.
 - **Deleting an item.** `dropped` keeps the row + reason so it isn't re-proposed.
 
@@ -61,11 +70,21 @@ Out of scope:
 | **start-undated** | dossier has `graduated_to` set and `started` missing or `null` | report only; a human sets it. The date is the day that feature started, from wherever the project's loop records it (a restart keeps the first date). Leave it `null` and say so where no record exists — never guess one |
 | **orphan-dossier** | dossier file with no index row, or row with no dossier | report; do **not** delete — needs human/`ideation-capture` |
 | **unsorted** | rows not in priority order | reorder on accept |
+| **unscored-ready** | the project scores (`scoring/criteria.md` exists) and a `ready` or `specified` idea (a bundle's lead, never a follower) has no `scores` | report; route to `/ideation-shape` |
+| **estimate-outdated** | an idea's `scores.criteria_revision` is older than `criteria.md`'s `revision:`, or missing | report with both revisions; route to `/ideation-shape` to re-estimate. The old numbers still rank until then |
+| **undeclared theme/track** | a dossier's `theme` (or `track`) is not one of the ids in `<orchestrator>/project/themes.yml` (`tracks.yml`), or is not kebab-case | report only; the remedy is either to fix the dossier (`/ideation-shape`) or to declare the value in the orchestration repo, which groom never writes. The orchestrator rejects an undeclared value at mint |
+| **track/theme drift** | the index has no Track/Theme columns, or a row's Track/Theme differs from its dossier | fix the index on accept; the dossier is authoritative |
+| **scoring-invalid** | `specfuse authoring rank` rejects an input (a score outside 1–10, a partial block, a bad weight) | report the command's message, which names the file; route the dossier to `/ideation-shape`, the weights to the product owner |
 
 ## Inputs
 
 1. `docs/product/INITIATIVE_BACKLOG.md` (index) + `docs/product/backlog/*.md` (dossiers).
 2. Orchestrator `roadmap.md` + `features/INIT-*.md` (read-only, for overtaken/dupe checks).
+3. `docs/product/scoring/criteria.md` (`revision:`) and `docs/product/scoring/priorities/`
+   — whether the project scores, and under which revision and quarter.
+4. `<orchestrator>/project/tracks.yml` and `themes.yml` (read-only, for the membership
+   check). `<orchestrator>` resolves as in `prepare-handoff` §"Resolving the
+   orchestration repo"; absent files accept any kebab-case value.
 
 ## Procedure
 
@@ -84,29 +103,58 @@ roadmap/registries.
 > `docs/product/INITIATIVE_BACKLOG.md` in this repo, so none of them are blocked
 > by the absence.
 
-### 2. Classify and report
+When the orchestration repo does not resolve, `undeclared theme/track` is *not
+assessed* in the same way, and the report says so.
+
+### 2. Rank
+
+Skip this step, saying so in one line, when the project has no
+`docs/product/scoring/priorities/YYYY-QN.yml` (it does not rank its backlog yet).
+
+Otherwise run `specfuse authoring rank`. It reads only the dossiers and the scoring
+files and is deterministic, so this is a refresh, not a decision: report whether
+`BACKLOG_RANKED.md` changed. If it exits non-zero, nothing was written; carry its
+message into the `scoring-invalid` class and continue with the other classes.
+
+Present the ranking from the file, **grouped by track, then theme**, each group in
+rank order with its score; ideas without a track or theme form their own group
+last (`— no track —`, `— no theme —`). The ranks stay global: a group shows where its
+ideas sit in the whole backlog, not a re-ranking within the group. Below the groups,
+list the file's "Not scored" section. Name the period and the weights from the
+file's header, so a reader knows which quarter's priorities produced the order.
+
+Themes are a lens, not an input: never reorder a group to favor a theme.
+
+### 3. Classify and report
 
 Sort every item into the triage table. Produce the report first — the human sees
 what will change, and which items are ready to mint, before any write.
 
-### 3. Apply hygiene on accept
+### 4. Apply hygiene on accept
 
 Reorder by priority, flip stale → `parked`, record `dropped` with its one-line
-reason, and fix unambiguous `bundle-drift` (row/frontmatter mismatch). Leave
-`ready-to-mint`, `dupe-internal` (bundling is `ideation-shape`'s call), `overtaken`,
-`under-shaped`, `start-undated` and `orphan-dossier` for the human / sibling skill. Preserve the
+reason, fix unambiguous `bundle-drift` (row/frontmatter mismatch), and fix
+`track/theme drift` (add the Track and Theme columns after State when missing; copy
+each dossier's values, `—` when unset). Leave `ready-to-mint`, `dupe-internal`
+(bundling is `ideation-shape`'s call), `overtaken`, `under-shaped`, `start-undated`,
+`orphan-dossier`, `unscored-ready`, `estimate-outdated`, `undeclared theme/track` and
+`scoring-invalid` for the human / sibling skill. A `parked` or `dropped` flip changes
+what `rank` includes, so rerun it after those writes. Preserve the
 header, table integrity, dossier files, and Notes. **Never delete a row or dossier.**
 
-### 4. Result
+### 5. Result
 
 Emit the RESULT block. `status: complete` = report delivered and accepted hygiene
 applied. Lead the report with the `ready-to-mint` list — that is the backlog's
-purpose realized.
+purpose realized — then the grouped ranking.
 
 ## Version
 
-**v0.2.** Eleven triage classes; `start-undated` is new (authoring#161), and
-`ready-to-mint` no longer counts a `ready` idea whose specs a feature is still
-authoring. Staleness is judgment-based (no timestamp field: `started` dates the
+**v0.3.** Sixteen triage classes. v0.3 adds the grouped ranking and five classes
+for themes and scoring — `unscored-ready`, `estimate-outdated`, `undeclared
+theme/track`, `track/theme drift`, `scoring-invalid` (authoring#215, decision
+`docs/decision-backlog-themes-and-scoring.md`). v0.2 added `start-undated`
+(authoring#161), and `ready-to-mint` no longer counts a `ready` idea whose specs a
+feature is still authoring. Staleness is judgment-based (no timestamp field: `started` dates the
 start of authoring, not the last touch); if the backlog grows enough to need it,
 add a `touched` field to the dossier frontmatter and make `stale` mechanical.
