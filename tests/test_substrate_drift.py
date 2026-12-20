@@ -66,7 +66,16 @@ CONSUMERS = (
 # The keyed-ID waivers (specfuse/specfuse#232) cleared with specfuse-loop 0.31.0
 # and specfuse-orchestrator 0.9.0, which carry the re-vendored schemas; the
 # feature-mint waiver (#238) with specfuse-orchestrator 0.10.0.
-KNOWN_DIVERGENCES: dict[tuple[str, str], str] = {}
+KNOWN_DIVERGENCES: dict[tuple[str, str], str] = {
+    # Core leads: event types feature_dispatched + feature_label_changed (orchestrator#154,
+    # #155) are added here first. Clears when each consumer releases a re-vendored copy.
+    ("specfuse-orchestrator", "event.schema.json"):
+        "core added feature_dispatched + feature_label_changed; clears when "
+        "specfuse-orchestrator releases the re-vendored event.schema.json",
+    ("specfuse-loop", "event.schema.json"):
+        "core added feature_dispatched + feature_label_changed; clears when "
+        "specfuse-loop releases the re-vendored event.schema.json",
+}
 
 
 def _vendored_dir(import_name: str, subpath: str) -> Path | None:
