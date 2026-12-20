@@ -69,9 +69,6 @@ CONSUMERS = (
 KNOWN_DIVERGENCES: dict[tuple[str, str], str] = {
     # Core leads: event types feature_dispatched + feature_label_changed (orchestrator#154,
     # #155) are added here first. Clears when each consumer releases a re-vendored copy.
-    ("specfuse-orchestrator", "event.schema.json"):
-        "core added feature_dispatched + feature_label_changed; clears when "
-        "specfuse-orchestrator releases the re-vendored event.schema.json",
     ("specfuse-loop", "event.schema.json"):
         "core added feature_dispatched + feature_label_changed; clears when "
         "specfuse-loop releases the re-vendored event.schema.json",
