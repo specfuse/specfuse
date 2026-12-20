@@ -189,7 +189,11 @@ class TestProvisionedSubset(unittest.TestCase):
     # loop. specfuse-loop 0.36.0 carries the re-vendored rule
     # (specfuse/loop#3702), the guard failed exactly as written on the nightly
     # component-compat run (#266), and the entry is deleted.
-    KNOWN_SCAFFOLD_DIVERGENCES: set[str] = set()
+    # schemas/event.schema.json (specfuse/orchestrator#154, #155): core added the
+    # event types feature_dispatched and feature_label_changed ahead of the loop.
+    # Clears when a specfuse-loop release carries the re-vendored schema —
+    # `test_no_scaffold_waiver_outlives_its_cause` fails that day; delete the entry.
+    KNOWN_SCAFFOLD_DIVERGENCES: set[str] = {"schemas/event.schema.json"}
 
     def _scaffold_seed(self) -> Path:
         try:
