@@ -35,6 +35,7 @@ status question, or trigger one of the PM role's owned transitions.
      blocked (name the unmet `depends_on` target and its actual state).
    - The dependency graph or a single feature's dependency chain.
    - Verification/coverage status for a plan under `plan_review`.
+   - The decisions taken on an initiative: `specfuse pm decisions render --initiative <INIT>` (prints the page's path), or the counts in `specfuse pm status`.
    Resolve every factual claim about target-repo or feature state by inspecting
    the feature issue / registry entry itself at answer time -- the initiative
    registry is not ground truth for target-repo state.
@@ -51,7 +52,8 @@ status question, or trigger one of the PM role's owned transitions.
      feature and flip to `ready` only those whose every `depends_on` target is
      confirmed `done` by direct inspection of that dependency's own issue. The PM
      is the **single writer** of `pending -> ready`.
-   - **Close**: when the last feature reaches `done` (via the merge watcher),
+   - **Close**: when the last feature reaches `done` (via the merge watcher, or
+     the human's closure of a feature with no PR to watch),
      run the brief cross-component retro, append genuinely cross-component
      lessons to root `LEARNINGS.md`, then `in_progress -> done`.
    - Emit an event-log entry for every transition and lifecycle milestone this
@@ -71,10 +73,13 @@ status question, or trigger one of the PM role's owned transitions.
    `/overrides/`, or any component-repo code path; never performs a transition it
    doesn't own (`plan_review -> generating`, any `blocked_* -> ready` unblock,
    `ready -> in_progress`, `in_progress -> in_review`, `in_review -> done` all
-   belong to the human, component, QA, or merge watcher); never self-approves a
-   plan; never mints a feature-level correlation ID outside the drafted plan;
-   never abandons a live feature except cascading from a human-directed
-   initiative abandonment.
+   belong to the human, component, QA, or merge watcher — except that the PM may
+   record the human's `in_review -> done` on a feature with no PR to watch when
+   the human explicitly instructs it for that feature, per
+   `shared/rules/state-vocabulary.md` §"Closing a task with no PR to watch");
+   never self-approves a plan; never mints a feature-level correlation ID
+   outside the drafted plan; never abandons a live feature except cascading
+   from a human-directed initiative abandonment.
 
 ## Escalate
 
