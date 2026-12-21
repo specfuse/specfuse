@@ -8,7 +8,7 @@ Copyright 2026 Specfuse Contributors
 Licensed under the Apache License, Version 2.0. See LICENSE.
 -->
 
-# Specs agent — ideation-shape skill (v0.2)
+# Specs agent — ideation-shape skill (v0.3)
 
 > **Model B (docs/naming-convention.md).** Shapes a captured backlog idea into an
 > candidate **initiative** whose specs can be authored. Sits between `ideation-capture` (records
@@ -119,6 +119,13 @@ the bundling decision, track and theme when the dossier has neither, and (when t
 project scores, §5) the proposed estimate for the human to confirm or adjust. Non-blocking unknowns are recorded as `[carry]` and ride into
 `drafting`.
 
+**Write the markers exactly as the contract reads them**
+(`docs/coordinator-contract.md`): each question is one list item under
+`## Open questions` carrying `**[blocking]**` or `**[carry]**`. When the human answers
+a blocking question, change its marker to `**[resolved]**`, add the answer after it,
+and append a dated `Decision log` line. Do not delete it: a coordinator shows the
+open ones as the decision a person owes.
+
 ### 4. Write the dossier + readiness
 
 Fill the dossier sections from the answers (trace every clause to a file or an
@@ -127,6 +134,13 @@ answer; invent nothing). Complete the `Mint plan` so intake's handoff is mechani
 Append a dated `Decision log` line for any consequential call. Check each readiness
 box now satisfied. Flip dossier `state:` to `shaping` on first substantive edit and
 mirror it to the index row.
+
+**Every change of `state` also rewrites `state_changed`**, in the same edit, to the
+current UTC time, quoted (`date -u +%Y-%m-%dT%H:%M:%SZ`): `idea → shaping` here,
+`shaping → ready` in §7, a revert to `shaping`, and each follower of a bundle whose
+state moves with its lead. A write that leaves `state` as it was leaves
+`state_changed` alone, and a time is never backdated or guessed. When you show the
+time to the human, show it in their local time zone.
 
 ### 5. Estimate the scores
 
@@ -187,7 +201,7 @@ follower's `bundled_into: <lead>`, and record the rationale in the lead's
 
 If all four readiness boxes are checked, no `[blocking]` unknown remains, and —
 when the project scores (§5) — the dossier (or, for a bundle, the lead) has a
-complete `scores` block, set the dossier + row to `ready`. A missing estimate is
+complete `scores` block, set the dossier + row to `ready` (and `state_changed`, §4). A missing estimate is
 named like a missing readiness box; it is not a fifth checklist item in the dossier. If a box can't be checked, leave it `shaping` and name
 exactly what's missing.
 
@@ -225,8 +239,10 @@ check a box the evidence doesn't support to force a `ready`.
 
 ## Version
 
-**v0.2.** One batched question round; four readiness criteria; lead/follower
+**v0.3.** One batched question round; four readiness criteria; lead/follower
 bundling. v0.2 adds the scoring estimate before `ready` and track/theme
-(authoring#215, decision `docs/decision-backlog-themes-and-scoring.md`). Expected to grow as real ideas are shaped — which criterion most often
+(authoring#215, decision `docs/decision-backlog-themes-and-scoring.md`). v0.3
+rewrites `state_changed` with every change of `state`, and answers a blocking
+question by marking it `**[resolved]**` (`docs/coordinator-contract.md`). Expected to grow as real ideas are shaped — which criterion most often
 blocks `ready`, how often ideas genuinely bundle, and how much overlap-probing earns
 its cost.

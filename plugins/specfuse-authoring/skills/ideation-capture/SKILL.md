@@ -8,7 +8,7 @@ Copyright 2026 Specfuse Contributors
 Licensed under the Apache License, Version 2.0. See LICENSE.
 -->
 
-# Specs agent — ideation-capture skill (v0.2)
+# Specs agent — ideation-capture skill (v0.3)
 
 > **Model B (docs/naming-convention.md).** Captures a candidate **initiative** into
 > the ideation backlog — the pre-intake fuzzy front end. This skill is upstream of
@@ -135,7 +135,8 @@ dossier, not here).
 ### 5. Write the stub dossier
 
 Create `docs/product/backlog/IDEA-NNN-<slug>.md` from the dossier template. Set
-frontmatter `idea_id`, `slug`, `state: idea`, and `track` / `theme` (or leave them
+frontmatter `idea_id`, `slug`, `state: idea`, `state_changed` (the current UTC time,
+quoted, from `date -u +%Y-%m-%dT%H:%M:%SZ`), and `track` / `theme` (or leave them
 `null`). Leave the commented `scores` block as it is. Fill any section the human
 volunteered; leave the rest as placeholders. Do **not** ask follow-up questions —
 an empty-but-captured idea is the success state.
@@ -148,8 +149,10 @@ they want to flesh it out.
 
 ## Version
 
-**v0.2.** Deliberately minimal — one row, no interrogation. The friction budget for
+**v0.3.** Deliberately minimal — one row, no interrogation. The friction budget for
 capture is near zero; resist adding prompts here. v0.2 spends it on exactly one
 optional question, track and theme (authoring#215, decision
 `docs/decision-backlog-themes-and-scoring.md`), because grouping an idea later costs a
-re-read of every dossier and the human knows the answer at capture time.
+re-read of every dossier and the human knows the answer at capture time. v0.3 stamps
+`state_changed` on the new dossier, so a coordinator can age an idea from its capture
+(the hub's status-contract brief; `docs/coordinator-contract.md`).
