@@ -8,7 +8,7 @@ Copyright 2026 Specfuse Contributors
 Licensed under the Apache License, Version 2.0. See LICENSE.
 -->
 
-# Initiative intake — v1.1
+# Initiative intake — v1.2
 
 Creates a new **initiative's** registry entry in the orchestration repo, mints the initiative
 correlation ID (`INIT-YYYY-NNNN`), emits the `initiative_created` event, and sets the state to
@@ -292,7 +292,21 @@ printf '%s\n' "$(cat /tmp/event.json)" >> events/INIT-YYYY-NNNN.jsonl
 
 **Exit 1/2:** do not append; diagnose, correct, re-validate; three failures → `spinning_detected`.
 
-### Step 6 — Verify
+### Step 6 — Record the mint on the idea
+
+In the specs repository the idea came from, set the lead dossier (`docs/product/backlog/IDEA-NNN-<slug>.md`)
+and every follower whose `bundled_into` names it to `state: minted`, `minted_init: INIT-YYYY-NNNN`, and
+`state_changed` to the **same timestamp the `initiative_created` event carries** (Step 5), quoted: the idea
+became `minted` at the moment the event records. Mirror the state to each row of
+`docs/product/INITIATIVE_BACKLOG.md`, and append a dated `Decision log` line to the lead:
+`- YYYY-MM-DD — minted as INIT-YYYY-NNNN`. Change nothing else in the dossier.
+
+This write is in the specs repository, the plane the dossier belongs to; the orchestration repo is not
+touched by it. When the `INIT-` is minted on the orchestrator side instead (`receive-handoff`, from a
+manifest), no authoring skill runs at mint, and `/ideation-groom` records `minted` from the registry
+(its `minted-upstream` class).
+
+### Step 7 — Verify
 
 Per `verify-before-report.md`, re-read and confirm:
 
@@ -301,6 +315,8 @@ Per `verify-before-report.md`, re-read and confirm:
 3. Correlation ID matches across filename, frontmatter `correlation_id`, event envelope, and `payload.correlation_id`.
 4. State is `drafting`.
 5. No written path is in `never-touch.md`.
+6. The lead dossier and each follower read `state: minted`, `minted_init` equal to the correlation ID, and
+   `state_changed` equal to the event's `timestamp`; their index rows read `minted`.
 
 Only after all checks pass does the skill report completion.
 
@@ -360,6 +376,7 @@ features after `planning`.
 |---|---|---|
 | Initiative registry entry | `/features/INIT-YYYY-NNNN.md` | `feature-frontmatter.schema.json` via `validate-frontmatter.py` |
 | Initiative event log | `/events/INIT-YYYY-NNNN.jsonl` | `event.schema.json` + `initiative_created.schema.json` via `validate-event.py` |
+| The idea's dossiers and index rows, set to `minted` | specs repo: `docs/product/backlog/IDEA-NNN-<slug>.md`, `docs/product/INITIATIVE_BACKLOG.md` | `docs/coordinator-contract.md` |
 
 ## Schemas consumed
 

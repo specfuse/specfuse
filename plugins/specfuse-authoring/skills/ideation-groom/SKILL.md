@@ -8,7 +8,7 @@ Copyright 2026 Specfuse Contributors
 Licensed under the Apache License, Version 2.0. See LICENSE.
 -->
 
-# Specs agent — ideation-groom skill (v0.3)
+# Specs agent — ideation-groom skill (v0.4)
 
 > **Model B (docs/naming-convention.md).** Periodic triage of the initiative
 > ideation backlog. The backlog analog of the PM's `roadmap-sync`: keeps the
@@ -60,7 +60,7 @@ Out of scope:
 | Class | Condition | Resolution |
 |-------|-----------|------------|
 | **ready-to-mint** | item state `specified`; or `ready` with no `graduated_to` (the dossier-only path, `initiative-intake` §"Two sources") | surface prominently; recommend `/initiative-intake`. A `ready` item **with** `graduated_to` is not here: its specs are still being authored |
-| **stale** | `idea`/`shaping`, untouched a long while, no momentum | recommend `parked` (auto on accept) |
+| **stale** | `idea`/`shaping`, untouched a long while, no momentum. The age is measured from `state_changed` (§1, "Ages") | recommend `parked` (auto on accept) |
 | **published/state drift** | the dossier carries an `issue:` URL and the issue disagrees with it — closed while the row says `shaping`, a status label edited by hand, an idea moved on the board | report only; a human decides which is right. **The file is authoritative for state**, so the usual fix is to re-mirror — but a human closing the issue often *meant* it, and silently reopening it would be the tool overruling the person. |
 | **`specified` and aging** | specs authored and a manifest published, and nobody has minted | report only — a human decides. The two readings are *the implementation is not wanted* (record `delivered`) and *it is stalled*. This signal is unambiguous **because** `specified` is a waypoint and never a terminus; a state that could mean both would need a heuristic to tell them apart. |
 | **dupe-internal** | two ideas describe the same initiative | recommend they **bundle** (set lead `bundles:`) or merge — route to `/ideation-shape` |
@@ -74,6 +74,8 @@ Out of scope:
 | **estimate-outdated** | an idea's `scores.criteria_revision` is older than `criteria.md`'s `revision:`, or missing | report with both revisions; route to `/ideation-shape` to re-estimate. The old numbers still rank until then |
 | **undeclared theme/track** | a dossier's `theme` (or `track`) is not one of the ids in `<orchestrator>/project/themes.yml` (`tracks.yml`), or is not kebab-case | report only; the remedy is either to fix the dossier (`/ideation-shape`) or to declare the value in the orchestration repo, which groom never writes. The orchestrator rejects an undeclared value at mint |
 | **track/theme drift** | the index has no Track/Theme columns, or a row's Track/Theme differs from its dossier | fix the index on accept; the dossier is authoritative |
+| **minted-upstream** | the orchestration repo has an `INIT-` whose `specs_authored_by` equals the dossier's `graduated_to`, or whose `specs_source` equals its `handoff`, and the dossier is not `minted` (minted by `receive-handoff`, which cannot write this repo) | on accept, set the lead and its followers to `minted`, `minted_init` to that `INIT-`, and `state_changed` to the `timestamp` of its `initiative_created` event in `events/INIT-YYYY-NNNN.jsonl`; mirror the rows |
+| **state-undated** | `state_changed` missing or `null` (a dossier from before kit 0.38.0) | report as **one line** with the count and ids, not per item; ages for these fall back (§1, "Ages"). Never fill the field with a guessed time |
 | **scoring-invalid** | `specfuse authoring rank` rejects an input (a score outside 1–10, a partial block, a bad weight) | report the command's message, which names the file; route the dossier to `/ideation-shape`, the weights to the product owner |
 
 ## Inputs
@@ -90,18 +92,39 @@ Out of scope:
 
 ### 1. Gather
 
-State intent: "I will groom the initiative backlog (N ideas)." Read every index row,
-every dossier (state, `bundles`/`bundled_into`, `graduated_to`/`started`), and the orchestrator
-roadmap/registries.
+State intent: "I will groom the initiative backlog (N ideas)." **Start from
+`specfuse authoring status --json`** (pass `--orchestrator` when the orchestration repo
+was given explicitly). It is read only, and it is the same report coordinators read
+(`docs/coordinator-contract.md`). Take from it, without re-deriving them:
+
+- the funnel, and each in-flight idea's `since` / `since_source` / `age_days`;
+- its open `blocking_questions` and `readiness` done/total;
+- its `decision_owed`: `mint` is the `ready-to-mint` list, `park` names the `stale`
+  candidates (whether each really is stale stays your judgment), `answer` names the
+  ideas held by a blocking question;
+- `initiatives` (whether the orchestration repo resolved), and `problems`, each of
+  which the report carries.
+
+If the command is missing (a kit older than 0.38.0), say so and read the dossiers by
+hand as below. Then read what the judgment classes need and the report does not
+carry: every index row, every dossier's `bundles`/`bundled_into`, `graduated_to`/`started`,
+and the orchestrator roadmap/registries.
+
+**Ages.** An idea's age in its state is `status`'s `since`: its `state_changed`, which
+every skill that changes `state` rewrites, or an estimate when that is missing (the
+newest `Decision log` date, then the dossier's last commit). Say when an age is an
+estimate, from `since_source`. Times in the JSON are UTC; **show every time in the
+reader's local time zone**, with the age (`shaping since 3 Dec 2026, 09:14 — 16 days`),
+and a `decision_log` estimate as a date only.
 
 > **When the orchestrator is not reachable, degrade — do not stop.** Those reads
 > are read-only, and only one triage class depends on them: `overtaken` (idea
 > overlaps already-minted work). If they cannot be resolved, grade every other
-> class normally, report `overtaken` as *not assessed — orchestrator registries
+> class normally, report `overtaken` and `minted-upstream` as *not assessed — orchestrator registries
 > unreachable*, and carry that line into the report so a human reads the gap
 > rather than inferring a clean backlog. Every write this skill makes is to
-> `docs/product/INITIATIVE_BACKLOG.md` in this repo, so none of them are blocked
-> by the absence.
+> `docs/product/INITIATIVE_BACKLOG.md` and the dossiers in this repo, so none of them
+> are blocked by the absence.
 
 When the orchestration repo does not resolve, `undeclared theme/track` is *not
 assessed* in the same way, and the report says so.
@@ -133,12 +156,15 @@ what will change, and which items are ready to mint, before any write.
 ### 4. Apply hygiene on accept
 
 Reorder by priority, flip stale → `parked`, record `dropped` with its one-line
-reason, fix unambiguous `bundle-drift` (row/frontmatter mismatch), and fix
+reason, record `minted-upstream` mints, fix unambiguous `bundle-drift` (row/frontmatter mismatch), and fix
 `track/theme drift` (add the Track and Theme columns after State when missing; copy
 each dossier's values, `—` when unset). Leave `ready-to-mint`, `dupe-internal`
 (bundling is `ideation-shape`'s call), `overtaken`, `under-shaped`, `start-undated`,
-`orphan-dossier`, `unscored-ready`, `estimate-outdated`, `undeclared theme/track` and
-`scoring-invalid` for the human / sibling skill. A `parked` or `dropped` flip changes
+`orphan-dossier`, `unscored-ready`, `estimate-outdated`, `undeclared theme/track`,
+`state-undated` and `scoring-invalid` for the human / sibling skill. **Every `state`
+this step writes also rewrites `state_changed`** to the current UTC time, quoted
+(`date -u +%Y-%m-%dT%H:%M:%SZ`), except a `minted-upstream` mint, which takes the event's
+time; the same holds when the human asks you to record `delivered`. A `parked` or `dropped` flip changes
 what `rank` includes, so rerun it after those writes. Preserve the
 header, table integrity, dossier files, and Notes. **Never delete a row or dossier.**
 
@@ -150,11 +176,13 @@ purpose realized — then the grouped ranking.
 
 ## Version
 
-**v0.3.** Sixteen triage classes. v0.3 adds the grouped ranking and five classes
+**v0.4.** Eighteen triage classes. v0.4 builds its mechanical classes on
+`specfuse authoring status --json`, ages ideas from `state_changed` and shows times
+in local time, and adds `minted-upstream` and `state-undated` (the hub's status-contract
+brief; `docs/coordinator-contract.md`). v0.3 adds the grouped ranking and five classes
 for themes and scoring — `unscored-ready`, `estimate-outdated`, `undeclared
 theme/track`, `track/theme drift`, `scoring-invalid` (authoring#215, decision
 `docs/decision-backlog-themes-and-scoring.md`). v0.2 added `start-undated`
 (authoring#161), and `ready-to-mint` no longer counts a `ready` idea whose specs a
-feature is still authoring. Staleness is judgment-based (no timestamp field: `started` dates the
-start of authoring, not the last touch); if the backlog grows enough to need it,
-add a `touched` field to the dossier frontmatter and make `stale` mechanical.
+feature is still authoring. How long is *stale* stays a judgment; how long an idea has
+been in its state no longer is.

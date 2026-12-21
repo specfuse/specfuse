@@ -232,10 +232,14 @@ If `--dry-run`, print the manifest to stdout and stop here.
 
 ### Step 12: Write the manifest
 
-One artifact, in this repository. Nothing is written outside it.
+The manifest, and the idea's dossier and index row, in this repository. Nothing is written outside it.
 
 1. Write `api/docs/handoffs/<correlation-id>.md` with the composed Markdown.
 2. If a draft was slurped in Step 10, delete `api/docs/handoffs/<correlation-id>.notes-draft.md` — the manifest is now the source of truth for §11.
+3. **Record `specified` on the idea.** Find the dossier under `docs/product/backlog/` whose `graduated_to` is `<correlation-id>`. Set `state: specified`, `handoff: api/docs/handoffs/<correlation-id>.md` and `state_changed` to the current UTC time, quoted (`date -u +%Y-%m-%dT%H:%M:%SZ`), and mirror the state to its row in `docs/product/INITIATIVE_BACKLOG.md`. Do the same for every follower whose `bundled_into` names that dossier, so the bundle stays in step. Add a dated `Decision log` line: `- YYYY-MM-DD — specified: handoff manifest published (<correlation-id>)`.
+   - **No dossier names this feature** (specs authored without an idea): skip, and say so in the summary.
+   - **The dossier is already `specified`** (a re-run that republishes the manifest): leave `state` and `state_changed` as they are; update `handoff` only if the path changed.
+   - **Under `--dry-run`**, write nothing here either; the summary names the dossier that would change.
 
 **There is no registry-entry write here.** The orchestration repo creates its own entry when it receives this manifest (`receive-handoff` on that side), and mints the `INIT-` then. Writing it from here would put an authoring-plane skill inside another repo's working tree, against that repo's *SOURCE, never a target* invariant, and would need write access a specs repo should not have.
 
@@ -246,6 +250,7 @@ Print a section-count summary and a copy-paste commit/push line. **One repositor
 ```
 Manifest written: api/docs/handoffs/<correlation-id>.md
 Bundles:          output/openapi-bundled.yaml, output/asyncapi-bundled.yaml
+Idea:             IDEA-NNN → specified (or "no dossier names <correlation-id>")
 
 Summary:
   §2 Scenarios:      {N} ({n_new} new, {n_changed} changed, {n_ref} referenced-only)
@@ -263,7 +268,9 @@ To commit and push (this repository only):
 
   git add api/docs/handoffs/<correlation-id>.md \
           output/openapi-bundled.yaml \
-          output/asyncapi-bundled.yaml
+          output/asyncapi-bundled.yaml \
+          docs/product/backlog/IDEA-NNN-<slug>.md \
+          docs/product/INITIATIVE_BACKLOG.md
   # also add any of your already-staged spec changes if needed
   git commit -m "feat(<domain>): handoff manifest for <correlation-id>"
   git push
@@ -305,5 +312,6 @@ Faithful reporting per `scenario-validator.md` discipline. Never suppress, downg
 - [ ] Tier-B hint read live
 - [ ] §11 source resolved (existing / draft / none)
 - [ ] Composer agent invoked, manifest returned
-- [ ] Manifest written, draft deleted (if any), registry entry written
-- [ ] Summary + two-repo commit instructions printed
+- [ ] Manifest written, draft deleted (if any)
+- [ ] Idea's dossier and index row set to `specified`, with `handoff` and `state_changed` (or "no dossier" reported)
+- [ ] Summary + one-repo commit instructions printed
