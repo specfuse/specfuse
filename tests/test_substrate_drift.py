@@ -59,20 +59,16 @@ CONSUMERS = (
 # A waiver is a debt, not a dispensation. Each one must name the direction and
 # what clears it, and `test_no_waiver_outlives_its_cause` deletes the excuse the
 # moment the files agree again.
-# EMPTY is the resting state (one entry today, below). The three
+# EMPTY is the resting state, and it is empty today. The three
 # entries once here waived specfuse-loop's pre-#135 event schemas while it caught up;
 # loop 0.12.1 re-vendored (specfuse/loop#1433) and the floor in pyproject.toml is
 # what keeps them from coming back.
 # The keyed-ID waivers (specfuse/specfuse#232) cleared with specfuse-loop 0.31.0
 # and specfuse-orchestrator 0.9.0, which carry the re-vendored schemas; the
-# feature-mint waiver (#238) with specfuse-orchestrator 0.10.0.
-KNOWN_DIVERGENCES: dict[tuple[str, str], str] = {
-    # Core leads: event types feature_dispatched + feature_label_changed (orchestrator#154,
-    # #155) are added here first. Clears when each consumer releases a re-vendored copy.
-    ("specfuse-loop", "event.schema.json"):
-        "core added feature_dispatched + feature_label_changed; clears when "
-        "specfuse-loop releases the re-vendored event.schema.json",
-}
+# feature-mint waiver (#238) with specfuse-orchestrator 0.10.0; the
+# feature_dispatched / feature_label_changed waiver (orchestrator#154, #155) with
+# specfuse-loop 0.37.2, which carries the re-vendored event.schema.json.
+KNOWN_DIVERGENCES: dict[tuple[str, str], str] = {}
 
 
 def _vendored_dir(import_name: str, subpath: str) -> Path | None:
