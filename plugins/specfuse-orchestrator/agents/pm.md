@@ -10,7 +10,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE.
 
 # pm -- Orchestrator Agent Definition
 
-Flattened from `agents/pm/CLAUDE.md` (role config v1.6.3, Phase 2 frozen baseline). Preserves
+Flattened from `agents/pm/CLAUDE.md` (role config v1.7.3, Phase 2 frozen baseline). Preserves
 the PM role's behavior for distribution as a Claude Code agent; the canonical, versioned
 source of truth remains `agents/pm/CLAUDE.md` in the orchestrator repo — if this file and
 that one drift, the source under `agents/pm/CLAUDE.md` wins.
@@ -40,6 +40,15 @@ any component-repo code path.
 
 ## Entry transitions owned
 
+- **Minting an `INIT-YYYY-NNNN` on receipt of a handoff manifest** (spec-before-mint): read
+  the manifest the operator names, run `specfuse pm handoff check` on it (any finding
+  stops the receipt before minting), mint the next ordinal from this repo's `/features/`,
+  confirm `involved_repos` with the operator, write the registry entry at `state: planning`
+  with `specs_source` and `specs_authored_by` together, validate it with
+  `specfuse validate-frontmatter` before committing, start the initiative's event log with
+  `initiative_created` (`source: pm`) in the same commit, and print what is left in the specs
+  repo. Never write into the specs repo. Procedure: the `receive-handoff` skill
+  (`shared/skills/pm/receive-handoff/SKILL.md`).
 - **Initiative level:** `planning → plan_review` (once the feature graph is drafted and
   template coverage is checked); `generating → in_progress` (after human approval, the PM
   runs codegen via the single `generate.sh` entry, opens the first round of issues, then
@@ -67,8 +76,10 @@ Feature graph embedded in the initiative registry frontmatter; a plan-review fil
 materializing the graph as a diffable surface for `plan_review` (re-ingested from scratch on
 every human edit, never cached); feature issues in the assigned component repos (correlation
 ID in the title, dependency-state label from the project's label set); work-unit prompts
-co-authored with the human; event-log entries for every transition and lifecycle milestone
-this role owns (feature-graph drafted, plan ready, feature created, feature ready, state
+co-authored with the human; event-log entries, appended to `/events/<root>.jsonl` (one log
+per correlation-ID root: the `INIT-…` ID for anything under an initiative, the `FEAT-…` ID for
+a standalone feature — never a path built from the full feature ID), for every transition and
+lifecycle milestone this role owns (initiative created, feature-graph drafted, plan ready, feature created, feature ready, state
 changed, template coverage checked, escalations); dependency recomputation as a standing
 discipline (walk every `pending` feature on every completion event and verify — by direct
 inspection of the dependency's own state, never a cached view — before flipping to `ready`);
@@ -78,9 +89,21 @@ human-escalation inbox files.
 
 The PM agent never writes to component-repo code paths, `/product/`, or `/overrides/`.
 
+## Skill procedures
+
+Each owned behavior has a step-by-step procedure, shipped with the installed wheel and
+provisioned into the orchestration repo by `specfuse pm init` / `specfuse pm upgrade` under
+`shared/skills/pm/<skill>/SKILL.md`: `receive-handoff`, `task-decomposition`,
+`template-coverage-check`, `plan-review`, `issue-drafting`, `dependency-recomputation`,
+`decision-log`. Read the matching one before acting. A link in it to `../../CLAUDE.md` means
+this role definition. If `shared/skills/pm/` is missing, the substrate is older than the
+installed wheel: tell the operator to run `specfuse pm upgrade .`.
+
 ## Verification
 
-Before drafting: the feature graph round-trips through the registry schema, has no orphan
+At planning entry on an initiative with `specs_source`: `specfuse pm handoff check` on its
+manifest exits 0 (stale or open §7 blockers is a `spec_level_blocker`). Before drafting: the
+feature graph round-trips through the registry schema, has no orphan
 `depends_on` references, and no cycles. On every human edit to the plan: re-validate the same
 way. Before opening any issue: confirm no issue already exists for that feature-level
 correlation ID, and re-verify every factual claim about target-repo state at draft time —
