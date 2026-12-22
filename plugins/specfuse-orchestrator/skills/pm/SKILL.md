@@ -9,7 +9,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE.
 -->
 
 Converted from the orchestrator repo's PM role (`agents/pm/CLAUDE.md`, role
-config v1.6.3); preserves that role's behavior for human-driven, conversational
+config v1.7.2); preserves that role's behavior for human-driven, conversational
 invocation as a plugin skill. Read-and-act router: the human asks in natural
 language, this skill loads the PM role and routes to the right sub-behavior.
 
@@ -40,7 +40,10 @@ status question, or trigger one of the PM role's owned transitions.
    the feature issue / registry entry itself at answer time -- the initiative
    registry is not ground truth for target-repo state.
 
-   **Act** (a transition this role owns -- honor every invariant in `agents/pm.md`):
+   **Act** (a transition this role owns -- honor every invariant in `agents/pm.md`;
+   read the matching procedure under `shared/skills/pm/<skill>/SKILL.md` first):
+   - **Register a handoff manifest**: mint the `INIT-` from a published manifest
+     and write its registry entry -- the `receive-handoff` skill.
    - **Decompose**: a validated initiative spec into a feature graph; draft the
      graph, co-author each work-unit prompt with the human, then materialize the
      plan-review file (`planning -> plan_review`). Never self-approve the plan --
