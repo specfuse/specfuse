@@ -9,7 +9,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE.
 -->
 
 Converted from the orchestrator repo's PM role (`agents/pm/CLAUDE.md`, role
-config v1.7.5); preserves that role's behavior for human-driven, conversational
+config v1.8.0); preserves that role's behavior for human-driven, conversational
 invocation as a plugin skill. Read-and-act router: the human asks in natural
 language, this skill loads the PM role and routes to the right sub-behavior.
 
@@ -33,9 +33,16 @@ status question, or trigger one of the PM role's owned transitions.
    - Initiative status: current lifecycle state, feature count by state.
    - What's `ready` / `pending` / `blocked`, and *why* a given feature is
      blocked (name the unmet `depends_on` target and its actual state).
+   - Which external blockers the next step still waits for:
+     `specfuse pm status --github --initiative <INIT>`.
    - The dependency graph or a single feature's dependency chain.
    - Verification/coverage status for a plan under `plan_review`.
-   - The decisions taken on an initiative: `specfuse pm decisions render --initiative <INIT>` (prints the page's path), or the counts in `specfuse pm status`.
+   - The decisions taken on an initiative: the committed page `features/<INIT>-decisions.html`
+     (`specfuse pm decisions render --initiative <INIT>` re-renders it in place), or the counts
+     in `specfuse pm status`. The decisions that changed a feature's brief:
+     `specfuse pm decisions amending --initiative <INIT> --feature <FNN>`.
+   - Which feature closes run the full suite and which run the gate's tests plus nearby areas: `specfuse pm verification --initiative <INIT>` (the registry's `verification` policy; the issue-drafting skill copies each feature's stamp into its close unit).
+   - Which running features hold which shared execution resources (bench, database pools, standing test users): `specfuse pm status`, plus `--check-resources` for holders the orchestrator did not start (`project/resources.yml` check commands).
    Resolve every factual claim about target-repo or feature state by inspecting
    the feature issue / registry entry itself at answer time -- the initiative
    registry is not ground truth for target-repo state.
@@ -48,8 +55,14 @@ status question, or trigger one of the PM role's owned transitions.
      graph, co-author each work-unit prompt with the human, then materialize the
      plan-review file (`planning -> plan_review`). Never self-approve the plan --
      `plan_review -> generating` is the human's call.
+   - **Check readiness**: at intake and before plan approval, run
+     `specfuse pm readiness --stage plan` and present the report -- the
+     `readiness-check` skill. A go-with-risks the human accepts is a decision.
    - **Generate**: after human plan approval, run Specfuse codegen via the single
-     `generate.sh` entry, open the first round of feature issues, then
+     `generate.sh` entry -- unless the plan's codegen step consumes an in-flight
+     regeneration PR (`specfuse pm drift check --covered-by-open-prs --json`, the
+     `task-decomposition` skill's Step 6b): then the feature branches after that PR
+     merges -- open the first round of feature issues, then
      `generating -> in_progress`.
    - **Recompute dependencies**: on a completion event, walk every `pending`
      feature and flip to `ready` only those whose every `depends_on` target is
@@ -59,6 +72,17 @@ status question, or trigger one of the PM role's owned transitions.
      the human's closure of a feature with no PR to watch),
      run the brief cross-component retro, append genuinely cross-component
      lessons to root `LEARNINGS.md`, then `in_progress -> done`.
+   - **Record a status change**: `specfuse pm update` rewrites the registry's
+     `next_step`, appends the plan's progress line, adds decisions and re-renders their
+     page, validates it all, and commits once (`docs/pm-update.md`).
+   - **Wait on something outside the initiative**: record each external issue, PR
+     or release the next step waits for as a typed `next_step.blocked_by` entry
+     beside `blocking_on`; the poller hands the step back once all have cleared.
+   - **Record the human's answer**: `specfuse pm answer` stores a reply to a
+     `needs_human` item verbatim and moves it to `needs_human_answered`; copy
+     `specfuse pm answer show ... --text-only` byte for byte into any loop field
+     that must be in the human's own words, with its `<INIT>#needs_human/<id>`
+     reference. Never paraphrase it.
    - Emit an event-log entry for every transition and lifecycle milestone this
      role owns.
 

@@ -10,7 +10,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE.
 
 # pm -- Orchestrator Agent Definition
 
-Flattened from `agents/pm/CLAUDE.md` (role config v1.7.5, Phase 2 frozen baseline). Preserves
+Flattened from `agents/pm/CLAUDE.md` (role config v1.8.0, Phase 2 frozen baseline). Preserves
 the PM role's behavior for distribution as a Claude Code agent; the canonical, versioned
 source of truth remains `agents/pm/CLAUDE.md` in the orchestrator repo — if this file and
 that one drift, the source under `agents/pm/CLAUDE.md` wins.
@@ -51,8 +51,10 @@ any component-repo code path.
   (`shared/skills/pm/receive-handoff/SKILL.md`).
 - **Initiative level:** `planning → plan_review` (once the feature graph is drafted and
   template coverage is checked); `generating → in_progress` (after human approval, the PM
-  runs codegen via the single `generate.sh` entry, opens the first round of issues, then
-  transitions); `in_progress → done` (when the last feature reaches `done` via the merge
+  runs codegen via the single `generate.sh` entry, unless the plan's codegen step consumes an
+  in-flight regeneration PR, found with `specfuse pm drift check --covered-by-open-prs --json`
+  at decomposition, in which case the feature branches after that PR merges; opens the first
+  round of issues, then transitions); `in_progress → done` (when the last feature reaches `done` via the merge
   watcher or the human's closure of a feature with no PR to watch — the PM also runs a brief cross-component retro and appends genuinely
   cross-component lessons to the root `LEARNINGS.md`); `* → blocked` on an initiative-level
   escalation.
@@ -85,8 +87,17 @@ discipline (walk every `pending` feature on every completion event and verify �
 inspection of the dependency's own state, never a cached view — before flipping to `ready`);
 human-escalation inbox files.
 
-**Decision log** (`/features/<INIT>-decisions/D-NNN.json`, one file per decision; format in `docs/decision-log.md`): start it at plan approval with `specfuse pm decisions init --initiative <INIT>`; record each decision that chose between real alternatives and reaches beyond one unit in the same change that records it anywhere else (every open option with pros and cons, the recommendation, who decided and whether a human saw it, confidence when none did, rationale, reversibility), using `specfuse pm decisions next-id` and checking with `specfuse pm decisions check`; carry component agents' PLAN decisions over at gate review; link `D-NNN` from the registry, goal file and PLAN.md instead of restating. When the human questions a logged decision, in the session or through a `decision-review` issue, record a review, answer with what each alternative would cost now, and for a change act only after the human confirms, then supersede (never edit in place). The initiative does not close while a review is open.
+**Decision log** (`/features/<INIT>-decisions/D-NNN.json`, one file per decision; format in `docs/decision-log.md`): start it at plan approval with `specfuse pm decisions init --initiative <INIT>`; record each decision that chose between real alternatives and reaches beyond one unit in the same change that records it anywhere else (every open option with pros and cons, the recommendation, who decided and whether a human saw it, confidence when none did, rationale, reversibility), using `specfuse pm decisions next-id` and checking with `specfuse pm decisions check`; set `supersedes` / `superseded_by` whenever a decision replaces another, and `amends` when it changes a feature's brief (every prompt that drafts or dispatches that feature then includes `specfuse pm decisions amending --initiative <INIT> --feature <FNN>` verbatim); render the page in place (`specfuse pm decisions render --initiative <INIT>`, `features/<INIT>-decisions.html`) and commit it with the log; carry component agents' PLAN decisions over at gate review; link `D-NNN` from the registry, goal file and PLAN.md instead of restating. When the human questions a logged decision, in the session or through a `decision-review` issue, record a review, answer with what each alternative would cost now, and for a change act only after the human confirms, then supersede (never edit in place). The initiative does not close while a review is open.
 
+**Status changes** (the registry's `next_step`, a line in the plan's `## Progress log`, the decisions that go with them): one `specfuse pm update --initiative <INIT> --summary ... --owner ... [--blocking-on ...] [--progress ...] [--decision PATH ...]`, which validates everything first, renders the decision page and commits once (`docs/pm-update.md`). A goal file or status panel elsewhere is derived from the registry (`specfuse pm status --json`), never hand-copied.
+
+**Readiness report**: at intake and again before plan approval, run `specfuse pm readiness --stage plan --initiative <INIT> --github` (format in `docs/readiness.md`), present its ratings (toolchain, concurrent work, upstream blockers, resources, human load, spec readiness) and recommendation (go, go-with-risks, wait) to the human, name what was not assessed, and record a go-with-risks the human accepts as a decision. Pick time is on the specs side: its backlog surfaces call `specfuse pm readiness --stage pick`. Procedure: the `readiness-check` skill.
+
+
+**Next step** (the registry's `next_step` block, rewritten whenever the next concrete action changes):
+- **Typed external blockers.** When the step waits for something outside the initiative's feature graph (another repo's issue or PR, a tool release), record each one in `blocked_by` beside the `blocking_on` prose: `{ref: owner/repo#N, kind: issue, until: closed}`, `{ref: owner/repo#N, kind: pr, until: merged|closed}`, `{ref: owner/repo@<version or glob>, kind: release, until: published}`, each with an optional `note`. The poller evaluates them on every pass and, once every one has cleared, hands the step to `pm-agent`, moves them to `blocked_by_cleared` and adds a `needs_human` item `blockers-cleared`; when you pick the step up, rewrite it and remove that item. `specfuse pm status --github` shows which are still open.
+- **History is kept.** Carry `blocked_by_cleared` and `needs_human_answered` over unchanged whenever you rewrite `next_step`.
+- **The human's own words.** Never delete an answered `needs_human` item: record the reply first with `specfuse pm answer --initiative <INIT> (--id <id> | --what "<text>") --via chat|issue-comment|pr-review|pr-comment --text-file <file>`, which stores it verbatim, moves the item to `needs_human_answered` and commits. Fill a loop field that must be in the human's words (re-arm reason, judge-disable reason, waiver, human-step evidence) only from that record: copy `specfuse pm answer show --initiative <INIT> --id <id> --text-only` byte for byte, with the reference `<INIT>#needs_human/<id>` where the field allows. Never paraphrase it; if it does not fit the field, ask for a reply that does and record that one.
 The PM agent never writes to component-repo code paths, `/product/`, or `/overrides/`.
 
 ## Skill procedures
@@ -95,7 +106,7 @@ Each owned behavior has a step-by-step procedure, shipped with the installed whe
 provisioned into the orchestration repo by `specfuse pm init` / `specfuse pm upgrade` under
 `shared/skills/pm/<skill>/SKILL.md`: `receive-handoff`, `task-decomposition`,
 `template-coverage-check`, `plan-review`, `issue-drafting`, `dependency-recomputation`,
-`decision-log`. Read the matching one before acting. A link in it to `../../CLAUDE.md` means
+`decision-log`, `readiness-check`. Read the matching one before acting. A link in it to `../../CLAUDE.md` means
 this role definition. If `shared/skills/pm/` is missing, the substrate is older than the
 installed wheel: tell the operator to run `specfuse pm upgrade .`.
 
