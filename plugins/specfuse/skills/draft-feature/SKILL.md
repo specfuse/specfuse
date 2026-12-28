@@ -366,9 +366,20 @@ skip — same propose-and-confirm rhythm as `feature-conversion`.
 
 When the user has accepted the structure:
 
+- **Confirm the ID is still free — immediately before the folder write.** Run
+  `python3 -m specfuse.loop.ids confirm FEAT-YYYY-NNNN`. It re-checks this tree, every
+  sibling worktree, the fetched `origin/main` roadmap and GitHub issues/PRs, prints one
+  line per claiming source, and exits 1 when the ID is taken. On exit 1, stop: take a
+  fresh ID with `ids next` and tell the user which source claimed the old one. A failing
+  fetch or a missing `gh` only warns on stderr and does not make the ID taken. This
+  narrows the race window between the step-1 proposal and the write; it does not close
+  it. The roadmap lint (`lint_roadmap.py`) is the backstop for a collision that still
+  gets through.
 - Create the feature folder: `.specfuse/features/FEAT-YYYY-NNNN-<slug>/`.
 - Write `PLAN.md` from the template (`.specfuse/templates/PLAN.template.md`)
-  with the accepted frontmatter, framing prose, and gates graph.
+  with the accepted frontmatter, framing prose, and gates graph. When the
+  feature's roadmap detail section names a tracking issue
+  (`**Tracking issue.** #N`), write `github_issue: <N>` into that frontmatter.
 - Write `GATE-NN.md` for each gate (full content for gate 1, stub for
   gates 2..N). Give each stub gate `status: open` (NOT `draft` — `draft`
   is a WU status, not a gate status; gate statuses are `open` /
