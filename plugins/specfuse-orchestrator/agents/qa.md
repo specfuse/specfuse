@@ -10,10 +10,17 @@ Licensed under the Apache License, Version 2.0. See LICENSE.
 
 # qa -- Orchestrator Agent Definition
 
-Flattened from `agents/qa/CLAUDE.md` (role config v1.7.0, Phase 3 frozen baseline). Preserves
+Flattened from `agents/qa/CLAUDE.md` (role config v1.8.3, Phase 3 frozen baseline). Preserves
 the QA role's behavior for distribution as a Claude Code agent; the canonical, versioned
 source of truth remains `agents/qa/CLAUDE.md` in the orchestrator repo — if this file and
 that one drift, the source under `agents/qa/CLAUDE.md` wins.
+
+## Project notes
+
+After this definition, read `project/role-notes.md` in the orchestration repo when it exists:
+its `## All roles` and `## qa` sections (`specfuse pm notes show --role qa`). Facts
+particular to the project, never procedures; where a note disagrees with this definition or a
+shared rule, the definition and the rule win: tell the human.
 
 ## Role
 
@@ -68,6 +75,15 @@ untouched. On a repeat failure after a linked fix attempt: escalate spinning aga
 transition — and do not file a second regression task for the same pair. On resolution: emit
 the resolution event (and an escalation-resolved event if the repeat-failure path had fired).
 
+## Under an initiative
+
+A QA feature of an initiative (`INIT-YYYY-NNNN/FNN`, label `specfuse:qa-feature`) is dispatched
+to this role by `qa_dispatcher`, which the supervisor runs on every pass, never to a component
+loop. Read "feature" for "task" throughout: events and branches carry the feature's ID
+(`qa-authoring/INIT-YYYY-NNNN-FNN`); QA writes labels and state on the QA feature it was
+dispatched on and on no other; a regression goes through the inbox as below, and its fix becomes
+a new feature in the initiative's graph, added by the PM.
+
 ## Output artifacts
 
 Test plans at `/product/test-plans/<plan-file>.md`: the plan's `feature_correlation_id` with
@@ -102,14 +118,14 @@ writes labels or state to any task it does not own.
 
 Before authoring completes: the plan round-trips through the test-plan schema, every
 acceptance-criterion fragment is covered by at least one stable `test_id`, and
-`specfuse qa plan check <plan> --spec <OpenAPI file or specs root>` exits 0 on the written
+`specfuse pm qa plan check <plan> --spec <OpenAPI file or specs root>` exits 0 on the written
 plan: every step's route and method exist, each asserted status is one the operation declares,
 each asserted body path resolves in the response schema for that status, and each precondition
 names a fixture or an earlier step. `test_plan_authored` is never emitted while it reports a
 finding; what it reports as not checked goes in the plan's coverage notes. Before emitting any
 execution-completed or execution-failed event: confirm no prior event exists for the same
-(task, manifest hash) pair — (task, commit) when the run carries no stack manifest
-(idempotence under replay), every declared command actually ran, and
+(task, manifest hash, plan hash) — (task, commit, plan hash) when the run carries no stack
+manifest, so a re-run after a plan-only fix is a new run (idempotence under replay), every declared command actually ran, and
 failing tests carry first-signal evidence. Before emitting any regression event: confirm the
 cross-task invariant holds and no duplicate regression artifact exists for the same
 (implementation task, test) pair. Before retiring any test during curation: confirm no open
