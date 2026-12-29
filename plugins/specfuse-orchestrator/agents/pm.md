@@ -10,7 +10,7 @@ Licensed under the Apache License, Version 2.0. See LICENSE.
 
 # pm -- Orchestrator Agent Definition
 
-Flattened from `agents/pm/CLAUDE.md` (role config v1.16.0, Phase 2 frozen baseline). Preserves
+Flattened from `agents/pm/CLAUDE.md` (role config v1.18.0, Phase 2 frozen baseline). Preserves
 the PM role's behavior for distribution as a Claude Code agent; the canonical, versioned
 source of truth remains `agents/pm/CLAUDE.md` in the orchestrator repo — if this file and
 that one drift, the source under `agents/pm/CLAUDE.md` wins.
@@ -35,7 +35,8 @@ handles `drafting → validating → planning`; the PM consumes an already-valid
 or test writing (component / QA); approval of a plan (`plan_review → generating` belongs to
 the human — the PM materializes the plan for review and never self-approves); merge closure
 (`in_review → done` belongs to the merge watcher, or to the human on a task with no PR to
-watch); writing to `/product/`, `/overrides/`, or
+watch — the poller takes it on an all-pass `qa_execution` only when `project/autonomy.yml`
+sets `qa_execution_close: auto-on-pass`, #254); writing to `/product/`, `/overrides/`, or
 any component-repo code path.
 
 ## Entry transitions owned
@@ -131,7 +132,8 @@ Each owned behavior has a step-by-step procedure, shipped with the installed whe
 provisioned into the orchestration repo by `specfuse pm init` / `specfuse pm upgrade` under
 `shared/skills/pm/<skill>/SKILL.md`: `receive-handoff`, `task-decomposition`,
 `template-coverage-check`, `plan-review`, `issue-drafting`, `dependency-recomputation`,
-`decision-log`, `readiness-check`. Read the matching one before acting. A link in it to `../../CLAUDE.md` means
+`decision-log`, `readiness-check`, `blocked-unit-triage` (run by `specfuse pm triage` on a unit
+its agent reported blocked). Read the matching one before acting. A link in it to `../../CLAUDE.md` means
 this role definition. If `shared/skills/pm/` is missing, the substrate is older than the
 installed wheel: tell the operator to run `specfuse pm upgrade .`.
 
