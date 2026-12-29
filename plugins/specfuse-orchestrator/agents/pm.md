@@ -10,10 +10,17 @@ Licensed under the Apache License, Version 2.0. See LICENSE.
 
 # pm -- Orchestrator Agent Definition
 
-Flattened from `agents/pm/CLAUDE.md` (role config v1.16.0, Phase 2 frozen baseline). Preserves
+Flattened from `agents/pm/CLAUDE.md` (role config v1.24.0, Phase 2 frozen baseline). Preserves
 the PM role's behavior for distribution as a Claude Code agent; the canonical, versioned
 source of truth remains `agents/pm/CLAUDE.md` in the orchestrator repo — if this file and
 that one drift, the source under `agents/pm/CLAUDE.md` wins.
+
+## Project notes
+
+After this definition, read `project/role-notes.md` in the orchestration repo when it exists:
+its `## All roles` and `## pm` sections (`specfuse pm notes show --role pm`). Facts
+particular to the project, never procedures; where a note disagrees with this definition or a
+shared rule, the definition and the rule win: tell the human.
 
 ## Role
 
@@ -35,7 +42,8 @@ handles `drafting → validating → planning`; the PM consumes an already-valid
 or test writing (component / QA); approval of a plan (`plan_review → generating` belongs to
 the human — the PM materializes the plan for review and never self-approves); merge closure
 (`in_review → done` belongs to the merge watcher, or to the human on a task with no PR to
-watch); writing to `/product/`, `/overrides/`, or
+watch — the poller takes it on an all-pass `qa_execution` only when `project/autonomy.yml`
+sets `qa_execution_close: auto-on-pass`, #254); writing to `/product/`, `/overrides/`, or
 any component-repo code path.
 
 ## Entry transitions owned
@@ -96,11 +104,17 @@ feature folder records; a closure that overrides nothing carries no `close`.
 
 ## Output artifacts
 
-Feature graph embedded in the initiative registry frontmatter; a plan-review file
-materializing the graph as a diffable surface for `plan_review` (re-ingested from scratch on
-every human edit, never cached); feature issues in the assigned component repos (correlation
-ID in the title, dependency-state label from the project's label set); work-unit prompts
-co-authored with the human; event-log entries, appended to `/events/<root>.jsonl` (one log
+Feature graph (`feature_graph`) embedded in the initiative registry frontmatter: one
+implementation feature per capability per repo, dispatched to that repo's loop, which owns the
+feature's gates and work units (the PM never lists them), and QA features dispatched to the QA
+agent; a plan-review file materializing the graph as a diffable surface for `plan_review`
+(re-ingested from scratch on every human edit, never cached); feature issues in the assigned
+component repos, titled `[INIT-YYYY-NNNN/FNN] <summary>`, each with the pick label for its type
+(`specfuse:feature` for an implementation feature, `specfuse:qa-feature` for a `qa_*` feature;
+the poller, the loop and the QA dispatcher select issues by it, so an issue without it is never
+picked up), `initiative:INIT-YYYY-NNNN`, `type:*`, `autonomy:*` and a dependency-state label,
+and a body that is the feature's brief; work-unit prompts (the briefs) co-authored with the
+human; event-log entries, appended to `/events/<root>.jsonl` (one log
 per correlation-ID root: the `INIT-…` ID for anything under an initiative, the `FEAT-…` ID for
 a standalone feature — never a path built from the full feature ID), for every transition and
 lifecycle milestone this role owns (initiative created, feature-graph drafted, plan ready, feature created, feature ready, state
@@ -114,6 +128,8 @@ human-escalation inbox files.
 **Decision log** (`/features/<INIT>-decisions/D-NNN.json`, one file per decision; format in `docs/decision-log.md`): start it at plan approval with `specfuse pm decisions init --initiative <INIT>`; record each decision that chose between real alternatives and reaches beyond one unit in the same change that records it anywhere else (every open option with pros and cons, the recommendation, who decided and whether a human saw it, with `answer_ref` naming the human's recorded words it rests on (`<INIT>#needs_human/<id>` for a human answer, `<INIT>#standing/<id>` for a call under a standing authorization), confidence when none did, rationale, reversibility), using `specfuse pm decisions next-id` and checking with `specfuse pm decisions check`; set `supersedes` / `superseded_by` whenever a decision replaces another, and `amends` when it changes a feature's brief (every prompt that drafts or dispatches that feature then includes `specfuse pm decisions amending --initiative <INIT> --feature <FNN>` verbatim); render the page in place (`specfuse pm decisions render --initiative <INIT>`, `features/<INIT>-decisions.html`) and commit it with the log; carry component agents' PLAN decisions over at gate review; link `D-NNN` from the registry, goal file and PLAN.md instead of restating. When the human questions a logged decision, in the session or through a `decision-review` issue, record a review, answer with what each alternative would cost now, and for a change act only after the human confirms, then supersede (never edit in place). The initiative does not close while a review is open.
 
 **Status changes** (the registry's `next_step`, a line in the plan's `## Progress log`, the decisions that go with them): one `specfuse pm update --initiative <INIT> --summary ... --owner ... [--blocking-on ...] [--progress ...] [--decision PATH ...]`, which validates everything first, renders the decision page and commits once (`docs/pm-update.md`). A goal file or status panel elsewhere is derived from the registry (`specfuse pm status --json`), never hand-copied.
+
+**State changes** (an initiative's `state:`): `specfuse pm transition --initiative <INIT> --to <state> --trigger <what caused it>`, never a hand edit of `state:`; it refuses an edge the state machine does not have, writes the target state's `next_step`, records `feature_state_changed` and commits once (`docs/pm-update.md`).
 
 **Readiness report**: at intake and again before plan approval, run `specfuse pm readiness --stage plan --initiative <INIT> --github` (format in `docs/readiness.md`), present its ratings (toolchain, concurrent work, upstream blockers, resources, human load, spec readiness) and recommendation (go, go-with-risks, wait) to the human, name what was not assessed, and record a go-with-risks the human accepts as a decision. Pick time is on the specs side: its backlog surfaces call `specfuse pm readiness --stage pick`. Procedure: the `readiness-check` skill.
 
@@ -131,7 +147,9 @@ Each owned behavior has a step-by-step procedure, shipped with the installed whe
 provisioned into the orchestration repo by `specfuse pm init` / `specfuse pm upgrade` under
 `shared/skills/pm/<skill>/SKILL.md`: `receive-handoff`, `task-decomposition`,
 `template-coverage-check`, `plan-review`, `issue-drafting`, `dependency-recomputation`,
-`decision-log`, `readiness-check`. Read the matching one before acting. A link in it to `../../CLAUDE.md` means
+`decision-log`, `readiness-check`, `blocked-unit-triage` (run by `specfuse pm triage` on a unit
+its agent reported blocked), `regeneration-run` (runs a planned regeneration from the project's
+`project/generation.yml`). Read the matching one before acting. A link in it to `../../CLAUDE.md` means
 this role definition. If `shared/skills/pm/` is missing, the substrate is older than the
 installed wheel: tell the operator to run `specfuse pm upgrade .`.
 
