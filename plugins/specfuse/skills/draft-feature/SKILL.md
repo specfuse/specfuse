@@ -242,6 +242,16 @@ replan, cost overrun) still receives the full close ceremony via the
 driver dispatches the close WU as a normal reflective session. This rule
 trades reflection only on features that stay small and on-plan.
 
+#### Close profile
+
+A standalone feature (no `initiative:`) with one gate and at most 5 substantive
+units: recommend the `light` close profile and, on accept, write
+`close_profile: light` in PLAN.md frontmatter. `light` drops the lesson
+requirement and keeps everything else; an off-plan gate is held to `full`
+(`.specfuse/rules/close-discipline.md` §1b). Larger features write no key
+(default `full`). Never write `close_profile:` for an adopted feature: it
+defaults to `light` from its `initiative:`.
+
 Drawing on the answers, propose N gates (typically 2–4 for a major
 initiative). For each gate:
 
@@ -283,7 +293,9 @@ For gate 1 only:
   Frame it as such in its Objective, and apply
   `/authoring-work-units`'s tracer-bullet rule: stubs are permitted in
   this unit and this unit only, everywhere else in the gate they are a
-  hollow pass waiting to happen.
+  hollow pass waiting to happen. The driver runs the oracle after every
+  unit, so this first unit also creates every module the oracle names, its
+  cases skipped naming the unit that owns each (`planning-discipline.md` §6).
 - For each, propose the `id`, `file`, `depends_on`, and the five-
   section body. **Delegate the per-WU craft** to
   [`../authoring-work-units/SKILL.md`](../authoring-work-units/SKILL.md) —
@@ -366,9 +378,23 @@ skip — same propose-and-confirm rhythm as `feature-conversion`.
 
 When the user has accepted the structure:
 
+- **Fix the oracle-reach line before reporting.** Run `specfuse lint --arming
+  <feature-dir>`; any `oracle-reach` finding means the oracle needs a file a
+  later unit produces. Fix it (first unit creates a skipped skeleton) first.
+- **Confirm the ID is still free — immediately before the folder write.** Run
+  `python3 -m specfuse.loop.ids confirm FEAT-YYYY-NNNN`. It re-checks this tree, every
+  sibling worktree, the fetched `origin/main` roadmap and GitHub issues/PRs, prints one
+  line per claiming source, and exits 1 when the ID is taken. On exit 1, stop: take a
+  fresh ID with `ids next` and tell the user which source claimed the old one. A failing
+  fetch or a missing `gh` only warns on stderr and does not make the ID taken. This
+  narrows the race window between the step-1 proposal and the write; it does not close
+  it. The roadmap lint (`lint_roadmap.py`) is the backstop for a collision that still
+  gets through.
 - Create the feature folder: `.specfuse/features/FEAT-YYYY-NNNN-<slug>/`.
 - Write `PLAN.md` from the template (`.specfuse/templates/PLAN.template.md`)
-  with the accepted frontmatter, framing prose, and gates graph.
+  with the accepted frontmatter, framing prose, and gates graph. When the
+  feature's roadmap detail section names a tracking issue
+  (`**Tracking issue.** #N`), write `github_issue: <N>` into that frontmatter.
 - Write `GATE-NN.md` for each gate (full content for gate 1, stub for
   gates 2..N). Give each stub gate `status: open` (NOT `draft` — `draft`
   is a WU status, not a gate status; gate statuses are `open` /

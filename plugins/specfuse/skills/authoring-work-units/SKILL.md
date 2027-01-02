@@ -237,6 +237,14 @@ declares and assert each resolves in the regenerated artifact, with §9's
 unit the identifier does not resolve, after it, it does. Write
 `Red-test substitute: structural assertion (§9)` rather than an exemption.
 
+## 12b. `waits:` — a unit that waits on the world, not a person
+
+If a unit's only remaining blocker is a time, a soak or a check that will pass later,
+do not make it a `human` unit. Split it: a `human` unit for the person's part, then an
+`implementation` unit with `waits:` (`not_before`, `check` naming a `wait_checks:` entry
+in `verification.yml`, `every` default 15, `give_up_after` default 7d). The driver parks
+it `waiting` and resumes it itself. Keys and run behaviour: `docs/methodology.md` §2.
+
 ## 13. `produces:` — declare named-file deliverables so the driver enforces them
 
 Declare each named-file deliverable in `produces:`. The driver's presence gate
@@ -254,6 +262,10 @@ empty, recording `deliverable_missing`; a body-level `test -s` is advisory.
 - Don't hand-copy path folklore into the body: run `specfuse lint <feature-dir>` before
   arming and read `check_produces_satisfiability` (WARN on a path a `done` WU already
   delivered) and `check_produces_boundary` (ERROR on a Do-not-touch collision).
+- List only paths that exist after the unit. A path the unit moves, renames or deletes
+  does not belong in `produces:`: the driver refuses the attempt as `declared deliverable
+  absent`. State the removal as an acceptance criterion instead;
+  `check_produces_removed` WARNs on it (#3767).
 
 *Prevents:* the zero-deliverable and partial-bundle hollow passes the
 no-code-written guard left open (`[FEAT-2026-0020/G2/hollow-pass-presence-gates]`).
@@ -276,6 +288,12 @@ catch, dressed up as "the tracer bullet already covers this."
 State which unit is the tracer bullet in that unit's Objective, so the rule has
 something to point at during review — an unnamed tracer bullet is just an
 undisciplined WU that happens to run first.
+
+The driver runs the oracle after every unit, so the oracle must pass after every
+unit, not only the last: the first unit creates every file the oracle reaches (a
+named path, an imported module) as a skipped skeleton, each case skipped naming the
+unit that fills it. `specfuse lint` reports a needed file a later unit produces;
+`--arming` refuses on it (`planning-discipline.md` §6).
 
 *Prevents:* a gate whose oracle goes green on a stub wired straight through,
 with every later unit assuming the stub was real (FEAT-2026-0101).
