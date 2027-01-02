@@ -81,7 +81,11 @@ If no gate is in `awaiting_review`, the skill stops with a hint
 Run `specfuse lint <feature-dir>` before walking the drafts; its WARN/ERROR
 findings (produces-path satisfiability, Do-not-touch boundary collisions,
 etc.) are review input for the accept/revise/reject decision below, not a
-separate gate to pass silently.
+separate gate to pass silently. Also run `specfuse lint --arming <feature-dir>`:
+a definite oracle-reach finding (the gate's `feature_oracle` needs a file a
+later unit produces, so it is red after every unit before that one) is
+revise-or-reject input, not a note. The fix is a skipped skeleton created by
+the first unit (`planning-discipline.md` §6).
 
 > **Runtime probe before arming a default/severity flip (#209 item 6).** If
 > any draft in this gate flips a default value or a severity, do NOT arm it
@@ -92,6 +96,11 @@ separate gate to pass silently.
 > FEAT-2026-0049's WU spin three times (~$14) on a defect one local run
 > exposed in seconds. Also confirm any flag-introducing draft carries its
 > flag-scope table (§3).
+
+Before the per-draft walk, run
+`python3 -m specfuse.loop.close_profile <feature-dir> --gate <N>` for the gate
+being armed and show its one line: the close profile that gate's close will
+run under and why (`.specfuse/rules/close-discipline.md` §1b).
 
 Before the per-draft walk, state the gate's size in one line: the total
 acceptance criteria across its substantive drafts (the number `specfuse
